@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet run
-#:package Microsoft.CodeAnalysis.CSharp@4.14.0
+#:package Microsoft.CodeAnalysis.CSharp@5.12.0
 
 // Structural clone detector. Finds duplicated method / accessor / constructor /
 // operator / local-function bodies by normalizing each to a token-KIND stream

@@ -1,5 +1,5 @@
 #!/usr/bin/dotnet run
-#:package Microsoft.CodeAnalysis.CSharp@5.0.0
+#:package Microsoft.CodeAnalysis.CSharp@5.12.0
 
 // Nullable-migration rewriter: the "provably returns null" mechanical case.
 // A method whose body literally does `return null;` (or `=> null;`) has an

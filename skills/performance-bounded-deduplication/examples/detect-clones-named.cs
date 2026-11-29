@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet run
-#:package Microsoft.CodeAnalysis.CSharp@4.14.0
+#:package Microsoft.CodeAnalysis.CSharp@5.12.0
 
 // Type-2 whole-body clone detector that names each body's containing type and member.
 // Usage: dotnet run detect-clones-named.cs -- <root> [--min-tokens N] [--skip-members A,B] [--top K]

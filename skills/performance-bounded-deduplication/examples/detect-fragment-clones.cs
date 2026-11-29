@@ -1,4 +1,4 @@
-#:package Microsoft.CodeAnalysis.CSharp@4.14.0
+#:package Microsoft.CodeAnalysis.CSharp@5.12.0
 
 using System.Text;
 using Microsoft.CodeAnalysis;

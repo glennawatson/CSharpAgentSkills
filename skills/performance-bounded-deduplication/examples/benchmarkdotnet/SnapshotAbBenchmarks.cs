@@ -1,5 +1,5 @@
-#:package BenchmarkDotNet@0.15.2
-#:package Microsoft.CodeAnalysis.CSharp@4.14.0
+#:package BenchmarkDotNet@0.15.8
+#:package Microsoft.CodeAnalysis.CSharp@5.12.0
 #:property PublishAot=false
 #:property TargetFramework=net10.0
 

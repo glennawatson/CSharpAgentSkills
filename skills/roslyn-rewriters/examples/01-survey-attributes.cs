@@ -1,5 +1,5 @@
 #!/usr/bin/dotnet run
-#:package Microsoft.CodeAnalysis.CSharp@5.0.0
+#:package Microsoft.CodeAnalysis.CSharp@5.12.0
 
 // Read-only reconnaissance. Before writing a rewriter, find out what's actually
 // there. This walks every .cs file under a folder and prints the distinct class-,

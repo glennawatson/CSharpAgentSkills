@@ -2,7 +2,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 // Matching and rewrite logic ported from dotnet/sdk (Microsoft.CodeAnalysis.NetAnalyzers).
-#:package Microsoft.CodeAnalysis.CSharp@5.0.0
+#:package Microsoft.CodeAnalysis.CSharp@5.12.0
 
 // Guard-modernization rewriter: hand-written `if (...) throw new SomeException(...);`
 // guards -> the .NET 6+ static ThrowIf* helpers (ArgumentNullException.ThrowIfNull,

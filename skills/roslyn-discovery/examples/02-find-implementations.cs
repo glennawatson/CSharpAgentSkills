@@ -1,7 +1,9 @@
 #!/usr/bin/dotnet run
-#:package Microsoft.Build.Locator@1.7.8
-#:package Microsoft.CodeAnalysis.CSharp.Workspaces@5.0.0
-#:package Microsoft.CodeAnalysis.Workspaces.MSBuild@5.0.0
+#:package Microsoft.Build.Framework@18.12.2 ExcludeAssets=runtime PrivateAssets=all
+#:package Microsoft.Build.Locator@1.11.2
+#:package Microsoft.CodeAnalysis.CSharp.Workspaces@5.12.0
+#:package Microsoft.CodeAnalysis.Workspaces.MSBuild@5.12.0
+#:package Microsoft.NET.StringTools@18.12.2 ExcludeAssets=runtime PrivateAssets=all
 
 // Discover, across a whole SOLUTION, every type that implements an interface or
 // derives from a base class — by NAME, with file:line for each. This is the kind

@@ -1,4 +1,4 @@
-#:package Microsoft.CodeAnalysis.CSharp@4.14.0
+#:package Microsoft.CodeAnalysis.CSharp@5.12.0
 
 // Adds [MethodImpl(MethodImplOptions.AggressiveInlining)] to every method a build log reports under
 // PSH1410, and the System.Runtime.CompilerServices using where the file lacks it. Locations are read

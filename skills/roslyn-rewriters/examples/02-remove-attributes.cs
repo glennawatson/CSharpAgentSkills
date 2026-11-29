@@ -1,5 +1,5 @@
 #!/usr/bin/dotnet run
-#:package Microsoft.CodeAnalysis.CSharp@5.0.0
+#:package Microsoft.CodeAnalysis.CSharp@5.12.0
 
 // Syntax-only rewrite. Strips a configured set of attributes off every method,
 // dropping now-empty attribute lists while carrying their comments/whitespace

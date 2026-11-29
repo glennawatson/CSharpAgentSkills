@@ -1,4 +1,4 @@
-#:package Microsoft.Diagnostics.Tracing.TraceEvent@3.2.5
+#:package Microsoft.Diagnostics.Tracing.TraceEvent@4.0.2
 #:property PublishAot=false
 
 // Slices one TUnit measurement trace into per-test and per-analysis windows and ranks them.
