@@ -1,6 +1,6 @@
 ---
 name: performance-bounded-deduplication
-description: Use when removing production-code duplication from a C#/.NET codebase (especially Roslyn analyzers and code fixes) under hard performance limits - e.g. "no more than 5% allocation or 10% time regression". Covers the full loop - Roslyn readers that find whole-body, fragment and forwarder duplication; the golden path for consolidating (static helpers, parameters, Func with state, no inheritance/interfaces/forwarders/ValueTuple); Roslyn rewriters that retarget callers; the build/test gate; a TUnit EventPipe baseline to find where cost lives; one-session A-B-B-A sweeps and BenchmarkDotNet to break it down; confirmation runs; and the evidence standard for duplication that stays.
+description: Use when removing production-code duplication from a C#/.NET codebase (especially Roslyn analyzers and code fixes) under hard performance limits, such as no more than 5% allocation or 10% time regression. Covers finding duplication with Roslyn readers, consolidating it, retargeting callers, the build/test gate, and measuring cost with EventPipe and BenchmarkDotNet.
 ---
 
 # Performance-bounded deduplication

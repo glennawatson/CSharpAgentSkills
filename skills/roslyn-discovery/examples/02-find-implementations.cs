@@ -6,17 +6,17 @@
 #:package Microsoft.NET.StringTools@18.12.2 ExcludeAssets=runtime PrivateAssets=all
 
 // Discover, across a whole SOLUTION, every type that implements an interface or
-// derives from a base class — by NAME, with file:line for each. This is the kind
+// derives from a base class, by NAME, with file:line for each. This is the kind
 // of question grep answers badly (misses indirect/transitive implementers, hits
 // comments and strings) and stale LSP answers incompletely. The semantic model
 // knows the real type graph, so this is the reliable way to build a work-list
-// (e.g. "every IHandler — now go add a method to each" → feed to roslyn-rewriters).
+// (e.g. "every IHandler, now go add a method to each" to feed to roslyn-rewriters).
 //
 // Run:  dotnet run 02-find-implementations.cs -- /path/to/Your.slnx IDisposable
 //       dotnet run 02-find-implementations.cs -- /path/to/Your.slnx BlobCacheBase
 //
 // Matches by simple type name (not fully-qualified), so `IHandler` finds
-// `My.App.IHandler`. Read-only — never writes.
+// `My.App.IHandler`. Read-only, never writes.
 
 using Microsoft.Build.Locator;
 using Microsoft.CodeAnalysis;

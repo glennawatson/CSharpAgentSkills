@@ -4,7 +4,7 @@
 // Syntax-only rewrite. Strips a configured set of attributes off every method,
 // dropping now-empty attribute lists while carrying their comments/whitespace
 // across so you don't leave blank-line craters or eat a comment. No semantic
-// model needed — attribute names are right there in the syntax.
+// model needed, attribute names are right there in the syntax.
 //
 // Run:  dotnet run 02-remove-attributes.cs -- /path/to/src
 // Dry run (default): prints what it WOULD change. Add --write to edit files.
@@ -40,7 +40,7 @@ foreach (var path in EnumerateSource(srcFolder))
     var newRoot = new AttributeStripper(attributesToRemove).Visit(root);
     if (newRoot == root)
     {
-        continue;   // transform didn't touch this file — leave it completely alone
+        continue;   // transform didn't touch this file, leave it completely alone
     }
 
     changed++;
@@ -98,7 +98,7 @@ sealed class AttributeStripper(string[] namesToRemove) : CSharpSyntaxRewriter
             }
             else
             {
-                // Whole list is going away — rescue any comments on it (drop the
+                // Whole list is going away, rescue any comments on it (drop the
                 // pure-whitespace trivia so we don't accumulate blank lines).
                 rescuedTrivia.AddRange(list.GetLeadingTrivia()
                     .Where(t => !t.IsKind(SyntaxKind.WhitespaceTrivia) &&

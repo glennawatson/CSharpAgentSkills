@@ -18,7 +18,7 @@
 // operation-based matchers match (re-implemented against IOperation, since that
 // API is public and works fine on a plain CSharpCompilation), and edits the syntax
 // tree itself with a CSharpSyntaxRewriter, exactly like the real fixer's
-// `ApplyFix` does with a `SyntaxEditor` — same output shape, different host.
+// `ApplyFix` does with a `SyntaxEditor`, same output shape, different host.
 //
 // Ported from dotnet/sdk (see the citation above each matcher below):
 //   src/Microsoft.CodeAnalysis.NetAnalyzers/src/Microsoft.CodeAnalysis.NetAnalyzers/Microsoft.NetCore.Analyzers/Runtime/UseExceptionThrowHelpers.cs        (analyzer)
@@ -27,7 +27,7 @@
 // See SKILL.md for the full per-rule table (matches -> produces), the deliberate
 // skips (and why), and the EXTENSIONS beyond the stock fixer (marked "EXTENSION"
 // in the code below) plus the one deliberate DIVERGENCE (paramName-mismatch
-// reporting — the stock fixer silently discards a mismatched literal paramName;
+// reporting, the stock fixer silently discards a mismatched literal paramName;
 // this tool reports it instead of rewriting, see "DIVERGENCE" below).
 //
 // Run (dry run, default):   dotnet run modernize-guards.cs -- /path/to/src
@@ -145,10 +145,10 @@ static IEnumerable<MetadataReference> GetReferences()
 // a from-scratch test compilation might omit one), resolves string.IsNullOrEmpty/
 // Length/Empty and object.GetType (needed for the CA1511/CA1513 shapes), then
 // resolves each ThrowIf* helper individually and bails only if NONE of them
-// exist on the target (an old TFM) — "no helpers, nothing to suggest".
+// exist on the target (an old TFM), "no helpers, nothing to suggest".
 //
 // EXTENSION (--helper-type): when helperTypeName is set, the "does the BCL
-// helper exist on this compilation" gate is bypassed entirely — the whole point
+// helper exist on this compilation" gate is bypassed entirely, the whole point
 // is to emit calls to a polyfill/alias type on a TFM where the analyzer would
 // never fire because the BCL helpers genuinely don't exist there (see SKILL.md,
 // "Polyfill mode"). All nine ArgumentOutOfRangeException members and both of
@@ -263,16 +263,16 @@ sealed class GuardTypes
 
 // ===========================================================================
 // Top-level rewriter. Walks every IfStatementSyntax. On a match it replaces the
-// WHOLE if-statement with an ExpressionStatement invoking the ThrowIf* helper —
+// WHOLE if-statement with an ExpressionStatement invoking the ThrowIf* helper,
 // same as the fixer's ApplyFix (UseExceptionThrowHelpersFixer.cs, lines 108-123)
 // which does `editor.ReplaceNode(node, ExpressionStatement(Invocation(...)))`
 // where `node` is the if-statement found from the diagnostic's primary location
-// (which the analyzer set to the whole conditional — `condition.CreateDiagnostic`,
+// (which the analyzer set to the whole conditional, `condition.CreateDiagnostic`,
 // UseExceptionThrowHelpers.cs lines 194, 211, 259, 304).
 //
 // On a non-match it recurses into children via base.VisitIfStatement so nested
 // if-statements (an `else if`, or an if inside another if's block) still get a
-// chance to match independently — the analyzer's own OperationAction fires once
+// chance to match independently, the analyzer's own OperationAction fires once
 // per IThrowOperation wherever it is, so nesting is not a barrier there either.
 sealed class GuardRewriter(SemanticModel model, GuardTypes types, string path) : CSharpSyntaxRewriter
 {
@@ -410,7 +410,7 @@ sealed class GuardRewriter(SemanticModel model, GuardTypes types, string path) :
         }
 
         // paramName is the SECOND constructor argument for ArgumentException
-        // (message is first) — UseExceptionThrowHelpers.cs line 209.
+        // (message is first), UseExceptionThrowHelpers.cs line 209.
         return BuildOrReport(node, types.ArgumentExceptionType, "ThrowIfNullOrEmpty", parameter.Parameter!, creation, paramNameArgIndex: 1, otherSyntax: null);
     }
 
@@ -449,7 +449,7 @@ sealed class GuardRewriter(SemanticModel model, GuardTypes types, string path) :
             return (null, null);
         }
 
-        // "AvoidComparing": skip nullable value types and enums — comparing
+        // "AvoidComparing": skip nullable value types and enums, comparing
         // those against a bare `T` ThrowIf* overload isn't meaningful/available
         // the same way. UseExceptionThrowHelpers.cs lines 268-270.
         if (Matchers.IsNullableValueType(parameter.Type!) || parameter.Type?.TypeKind == TypeKind.Enum)
@@ -485,7 +485,7 @@ sealed class GuardRewriter(SemanticModel model, GuardTypes types, string path) :
     // guarding an ObjectDisposedException throw, reference-type containing type)
     // but the FIXER only rewrites when it can find the `X.GetType().Name`/
     // `.FullName` shape as the first constructor argument (or an implicit
-    // `this.GetType()...`) to use as the ThrowIf instance argument — everything
+    // `this.GetType()...`) to use as the ThrowIf instance argument, everything
     // else is diagnostic-only in the real tool too (UseExceptionThrowHelpersFixer.cs
     // lines 96-101: the switch case requires `other is not null`).
     private (StatementSyntax?, string?) MatchObjectDisposed(IfStatementSyntax node, IConditionalOperation condition, IObjectCreationOperation creation)
@@ -520,7 +520,7 @@ sealed class GuardRewriter(SemanticModel model, GuardTypes types, string path) :
     // -> two ThrowIf* statements. Both `||` operands must independently match one
     // of the two CA1512 shapes against the SAME parameter symbol, and both the
     // parameter's own uses and every "other" bound must be side-effect-free
-    // (no invocations, no assignments, no `await`, no object creation) — a
+    // (no invocations, no assignments, no `await`, no object creation), a
     // shared parameter appearing in both operands already gets re-evaluated
     // twice by the ORIGINAL `||` when the left side is false, so splitting to
     // two statements changes nothing about how many times a given expression
@@ -587,7 +587,7 @@ sealed class GuardRewriter(SemanticModel model, GuardTypes types, string path) :
     // Shared build/report step for CA1510-1512: checks the paramName argument
     // for replaceability (ported: HasReplaceableArgumentName,
     // UseExceptionThrowHelpers.cs lines 320-326) and, on top of that, our own
-    // DIVERGENCE from the stock fixer — see the comment on CheckParamName.
+    // DIVERGENCE from the stock fixer, see the comment on CheckParamName.
     private (StatementSyntax?, string?) BuildOrReport(
         IfStatementSyntax node, INamedTypeSymbol exceptionType, string methodName,
         IParameterSymbol parameter, IObjectCreationOperation creation, int paramNameArgIndex, SyntaxNode? otherSyntax)
@@ -609,7 +609,7 @@ sealed class GuardRewriter(SemanticModel model, GuardTypes types, string path) :
     }
 
     // Ported: HasReplaceableArgumentName, UseExceptionThrowHelpers.cs lines
-    // 320-326 — "we only want to replace throws with ThrowIfNull if either there
+    // 320-326, "we only want to replace throws with ThrowIfNull if either there
     // isn't currently a specified parameter name ... or if it's specified as a
     // constant ... primarily to avoid false positives with complicated
     // expressions for computing the parameter name". The stock fixer then
@@ -621,7 +621,7 @@ sealed class GuardRewriter(SemanticModel model, GuardTypes types, string path) :
     // DIVERGENCE: this tool is more conservative than that. If the constant
     // string given (a literal, or a `nameof(x)`) does not match the parameter
     // actually being null/range/empty-checked, that already-suspicious call site
-    // is reported instead of silently rewritten — the original code's exception
+    // is reported instead of silently rewritten, the original code's exception
     // may have been reporting the wrong `ParamName` on purpose (rare) or by bug
     // (common), and blindly "fixing" it changes runtime-observable behavior
     // (the string in a caught `ArgumentException.ParamName`) without anyone
@@ -632,7 +632,7 @@ sealed class GuardRewriter(SemanticModel model, GuardTypes types, string path) :
         var arg = creation.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == argIndex);
         if (arg is null)
         {
-            return (true, null); // argument omitted entirely — nothing to mismatch
+            return (true, null); // argument omitted entirely, nothing to mismatch
         }
 
         if (!Matchers.TryGetConstantOrNameofTarget(arg.Value, out var literalValue, out var nameofTarget))
@@ -651,26 +651,26 @@ sealed class GuardRewriter(SemanticModel model, GuardTypes types, string path) :
     }
 
     // Built via re-parsing the joined argument text rather than hand-assembling
-    // SeparatedList separator trivia — args.ToString() for a single expression
+    // SeparatedList separator trivia, args.ToString() for a single expression
     // is already well-formed source text, so this reads naturally (`Foo(a, b)`)
     // without manually managing comma trivia.
     // Resolves the type name to emit at `position` so the output reads like the
-    // stock fixer's — a short name (`ArgumentNullException.ThrowIfNull(x)`) when
+    // stock fixer's, a short name (`ArgumentNullException.ThrowIfNull(x)`) when
     // that binds to the intended type there, honouring whatever `using`s
     // (explicit, global, or implicit) are in scope, and only falling back to a
     // qualified form when the short name doesn't resolve to the real type at
     // that point (missing `using System;`) or resolves to something else
-    // (a local type/alias shadowing it). Speculative binding — not a text
-    // check for `using System;` — because usings, aliases, and nested-type
+    // (a local type/alias shadowing it). Speculative binding, not a text
+    // check for `using System;`, because usings, aliases, and nested-type
     // shadowing all affect what a bare identifier means at a given position,
     // and only the binder actually knows.
     //
     // --helper-type mode: the alias type usually isn't declared in the throwaway
     // scan compilation at all (the target project supplies the `<Using Alias>`
-    // separately, per `csharp-guard-clauses`'s polyfill convention) — that's
+    // separately, per `csharp-guard-clauses`'s polyfill convention), that's
     // the expected, common case, not a problem, so it's not qualified (there's
     // nothing else to qualify it with). Only warn if the short name is already
-    // bound to something else at that point — a genuine collision worth flagging.
+    // bound to something else at that point, a genuine collision worth flagging.
     private (string TypeName, string? Warning) ResolveInvocationTarget(int position, INamedTypeSymbol exceptionType)
     {
         var shortName = types.HelperTypeName ?? exceptionType.Name;
@@ -692,7 +692,7 @@ sealed class GuardRewriter(SemanticModel model, GuardTypes types, string path) :
         }
 
         // Short name doesn't bind to the real type here (no `using System;` in
-        // scope, or shadowed) — qualify with the namespace, and check THAT
+        // scope, or shadowed), qualify with the namespace, and check THAT
         // isn't itself shadowed before deciding `global::` is unnecessary.
         var containingNamespace = exceptionType.ContainingNamespace.ToDisplayString();
         var namespaceHeadInfo = SpeculativeBind(position, containingNamespace.Split('.')[0]);
@@ -745,7 +745,7 @@ sealed class GuardRewriter(SemanticModel model, GuardTypes types, string path) :
 // against IOperation, not syntax, so this is a direct port rather than a
 // re-derivation). Two tiny helpers used throughout the analyzer
 // (`HasNullConstantValue`/`WalkDownConversion`) live in the internal
-// `Analyzer.Utilities` assembly and aren't public — they're one-liners,
+// `Analyzer.Utilities` assembly and aren't public, they're one-liners,
 // reimplemented here with the same names and semantics (see each for the
 // citation of what they replicate).
 static class Matchers
@@ -882,7 +882,7 @@ static class Matchers
                 case BinaryOperatorKind.Equals:
                     if (WalkDownConversion(binaryOperation.LeftOperand) is ILiteralOperation { ConstantValue: { HasValue: true, Value: 0 } })
                     {
-                        // arg == 0 — analyzer text says "arg == 0" but matches RightOperand as the parameter.
+                        // arg == 0, analyzer text says "arg == 0" but matches RightOperand as the parameter.
                         methodName = ThrowIfZero;
                         parameterReferenceOperation = (binaryOperation.RightOperand as IParameterReferenceOperation)!;
                         return parameterReferenceOperation is not null;
@@ -1037,7 +1037,7 @@ static class Matchers
     }
 
     // Ported: UseExceptionThrowHelpers.cs, ObjectDisposedException handling,
-    // lines 276-312 — the `X.GetType().Name`/`.FullName` shape the fixer needs
+    // lines 276-312, the `X.GetType().Name`/`.FullName` shape the fixer needs
     // to determine the ThrowIf instance argument.
     public static SyntaxNode? TryGetObjectDisposedInstance(IObjectCreationOperation creation, ISymbol getType, out bool isImplicitThis)
     {
@@ -1058,7 +1058,7 @@ static class Matchers
         return getTypeCall.Instance?.Syntax;
     }
 
-    // Ported: HasReplaceableArgumentName's companion — a constant string
+    // Ported: HasReplaceableArgumentName's companion, a constant string
     // (literal, or `nameof(x)`), used by CheckParamName above. Returns the
     // literal string value if it's a plain constant, or the identifier name
     // targeted by `nameof(...)` if that's the shape (so the caller can compare
@@ -1088,7 +1088,7 @@ static class Matchers
         // Argument present but not provably constant at all (e.g. absent name
         // via a parameterless ctor is handled by the caller before this is
         // reached; ConstantValue.HasValue false covers ComputeName(...), a
-        // ternary, string concatenation, etc.) — same set of shapes the real
+        // ternary, string concatenation, etc.), same set of shapes the real
         // HasReplaceableArgumentName rejects.
         return argValue.ConstantValue.HasValue;
     }

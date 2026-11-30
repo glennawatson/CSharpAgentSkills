@@ -1,11 +1,11 @@
 ---
 name: dotnet-11-libraries
-description: Use when writing or reviewing C#/.NET code that could use a .NET 11 base library API, such as span-based ZLib/Deflate/GZip/Zstandard decoders and encoders, ReadOnlyMemoryStream, MemoryExtensions.Min/Max, Vector128 Unzip/Zip/Reverse, BitArray span constructors, Utf16 validation and RunePosition, and when the project also targets net10.0. Covers exact signatures, status results, the per-thread decoder pattern, the Compat helper rule that keeps `#if NET11_0_OR_GREATER` out of feature code, and managed MD5 for FIPS systems. Checked against the 11.0.0-rc.1 SDK and reference pack.
+description: Use when writing or reviewing C#/.NET code that could use a .NET 11 base library API, such as span-based ZLib/Deflate/GZip/Zstandard, ReadOnlyMemoryStream, MemoryExtensions.Min/Max, Vector128 Unzip/Zip/Reverse, Utf16 validation and RunePosition, or managed MD5 for FIPS systems, and when the project also targets net10.0.
 ---
 
 # .NET 11 base library additions
 
-Everything here was checked against SDK `11.0.100-rc.1` (runtime `11.0.0-rc.1`), the `Microsoft.NETCore.App.Ref` packs for 10.0.12 and 11.0.0-rc.1, and probe apps run on both runtimes. Re-check after the final release. Default to `net10.0;net11.0` targets (see `dotnet-multi-targeting`), so each API below needs a `net10.0` fallback.
+Everything here was checked against SDK `11.0.100` (runtime `11.0.0`), the `Microsoft.NETCore.App.Ref` packs for 10.0.12 and 11.0.0, and probe apps run on both runtimes. Re-check after the final release. Default to `net10.0;net11.0` targets (see `dotnet-multi-targeting`), so each API below needs a `net10.0` fallback.
 
 ## The Compat helper rule
 
@@ -82,7 +82,7 @@ Zstandard has no mandated place in container formats such as PDF. Do not add it 
 | `WritableMemoryStream(Memory<byte>)` | `System.IO` | Fixed size. Writing past the end throws `NotSupportedException` |
 | `ReadOnlySequenceStream(ReadOnlySequence<byte>)` | `System.Buffers` | Wraps a pipe's segments without flattening |
 
-`StringStream` does **not** exist in 11.0.0-rc.1. Do not use it.
+`StringStream` does **not** exist in 11.0.0. Do not use it.
 
 ## Small additions
 

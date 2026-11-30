@@ -1,9 +1,9 @@
 ---
 name: csharp-guard-clauses
-description: Use when writing or reviewing argument validation / guard clauses in C#/.NET 6-11 — null checks, empty/whitespace string checks, numeric range and index/bounds checks (ArgumentOutOfRangeException.ThrowIfZero/ThrowIfNegative/ThrowIfGreaterThan/ThrowIfLessThan/etc.), ObjectDisposedException.ThrowIf, replacing hand-written `if (x == null) throw new ...` with the BCL static throw helpers, guarding iterator/async methods eagerly, the CA1510-CA1513/CA2201 analyzer rules, and polyfilling the helpers on netstandard2.0/net4x.
+description: Use when writing or reviewing argument validation in C#/.NET 6-11, including null, empty and whitespace checks, numeric range checks (ArgumentOutOfRangeException.ThrowIf*), ObjectDisposedException.ThrowIf, replacing hand-written `if (x == null) throw` with the BCL throw helpers, guarding iterator/async methods eagerly, the CA1510-CA1513/CA2201 rules, and polyfilling the helpers on older TFMs.
 ---
 
-# Guard clauses — use the BCL throw helpers, not hand-written `if`/`throw`
+# Guard clauses: use the BCL throw helpers, not hand-written `if`/`throw`
 
 .NET 6+ ships static `ThrowIf*` helpers on the exception types themselves, replacing
 hand-written `if (...) throw new ...;` guards with a single call. This skill is the in-depth
@@ -11,15 +11,15 @@ authority on guard clauses; `csharp-error-handling` only summarizes them.
 
 ## Why
 
-- **`[CallerArgumentExpression]` fills `paramName` for free** — no `nameof(...)`, and it works
+- **`[CallerArgumentExpression]` fills `paramName` for free**: no `nameof(...)`, and it works
   for member-access expressions too: `ArgumentNullException.ThrowIfNull(obj.Name)` throws with
   `Message: "Value cannot be null. (Parameter 'obj.Name')"`.
-- **Smaller, consistent call sites** — one line, same wording everywhere, instead of whatever each
+- **Smaller, consistent call sites**: one line, same wording everywhere, instead of whatever each
   author typed.
-- **Throw stays out of the hot path** — the branch and `throw` live in the helper; the calling
+- **Throw stays out of the hot path**: the branch and `throw` live in the helper; the calling
   method's body is just a call, which the JIT can inline far more readily than a method body that
   contains its own inline `throw new SomeException(...)`.
-- **Nullable flow analysis understands them** — after
+- **Nullable flow analysis understands them**: after
   `ArgumentNullException.ThrowIfNull(host)`, a following `host.Length` produces no `CS8602`
   warning, exactly as if you'd written `if (host is null) throw ...` yourself.
 
@@ -50,23 +50,23 @@ ObjectDisposedException.ThrowIf(bool condition, Type type)
 ```
 
 **Version note:** on .NET 8/9, `ThrowIfEqual`/`ThrowIfNotEqual` are constrained `where T :
-IEquatable<T>`. On .NET 10/11 that constraint is **removed** — calling `ThrowIfEqual`
+IEquatable<T>`. On .NET 10/11 that constraint is **removed**, calling `ThrowIfEqual`
 with a plain struct implementing no interfaces compiles and runs on net10.0/net11.0 (falls
 back to `EqualityComparer<T>.Default`) but fails on net8.0/net9.0. Multi-targeting net8.0 and
 net10.0+? Keep call sites on `IEquatable<T>` types so the code compiles on both.
 
 **No `ThrowIf*` helpers exist anywhere else in CoreLib.** In particular `IndexOutOfRangeException`
-has **zero** on any version — see the value-guards section below.
+has **zero** on any version, see the value-guards section below.
 
 Exact shape of what gets thrown: `ArgumentOutOfRangeException.ThrowIfNegative(-1,
 "index")` sets `ParamName="index"`, `ActualValue=-1`, message `"index ('-1') must be a
-non-negative value. (Parameter 'index')\nActual value was -1."` — populated automatically, no
+non-negative value. (Parameter 'index')\nActual value was -1."`, populated automatically, no
 separate constructor argument needed.
 
 ## Before/after: the common hand-written shapes
 
 ```csharp
-// ❌                                                          ✅
+// Bad:                                                          Good
 if (host == null) throw new ArgumentNullException(nameof(host));
 ArgumentNullException.ThrowIfNull(host);
 
@@ -95,19 +95,19 @@ ObjectDisposedException.ThrowIf(_disposed, this);
 _host = host ?? throw new ArgumentNullException(nameof(host));
 ```
 
-Still fine — arguably better than a preceding `ThrowIfNull` line — when the guard and the
+Still fine (arguably better than a preceding `ThrowIfNull` line) when the guard and the
 assignment *are* the same expression: a constructor assigning straight into a `readonly` field in
 one statement. Once the null check needs to guard more than that one assignment (multiple fields,
 a method body that uses the parameter repeatedly), a leading `ThrowIfNull(host)` reads better and
 lets nullable flow analysis narrow the parameter for every statement that follows.
 
-## Value guards — the `ArgumentOutOfRangeException` family
+## Value guards: the `ArgumentOutOfRangeException` family
 
 Range and bounds checks are guard clauses too, and this family is as important as the null-check
-helpers. People often reach for `IndexOutOfRangeException` for a bad index — **don't**: it's
+helpers. People often reach for `IndexOutOfRangeException` for a bad index, **don't**: it's
 thrown by the runtime itself for `array[i]` out-of-bounds access, has no `ThrowIf*` helpers on any
 version (see above), and throwing it yourself is flagged by analysis (CA2201, below). For a
-bad index/count/length *argument*, `ArgumentOutOfRangeException` is the correct exception — that's
+bad index/count/length *argument*, `ArgumentOutOfRangeException` is the correct exception, that's
 exactly what "an argument's value was invalid" means.
 
 ```csharp
@@ -121,10 +121,10 @@ ArgumentOutOfRangeException.ThrowIfNegative(length);
 // capacity must be positive
 ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
 
-// timeout must be non-negative — TimeSpan is IComparable<TimeSpan>, not INumberBase
+// timeout must be non-negative, TimeSpan is IComparable<TimeSpan>, not INumberBase
 ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);
 
-// two-sided range (percentage 0-100) — always two calls, no single "in range" helper
+// two-sided range (percentage 0-100), always two calls, no single "in range" helper
 ArgumentOutOfRangeException.ThrowIfLessThan(percent, 0);
 ArgumentOutOfRangeException.ThrowIfGreaterThan(percent, 100);
 
@@ -140,35 +140,35 @@ the right `ParamName`/`ActualValue`/message for whichever bound actually failed:
 Generic constraints: `ThrowIfZero`/`ThrowIfNegative`/
 `ThrowIfNegativeOrZero` need `T : INumberBase<T>` (any built-in numeric type, or a custom type via
 generic math). `ThrowIfGreaterThan`/`ThrowIfGreaterThanOrEqual`/`ThrowIfLessThan`/
-`ThrowIfLessThanOrEqual` need `T : IComparable<T>` — this is how `TimeSpan`/`DateTime`/
+`ThrowIfLessThanOrEqual` need `T : IComparable<T>`, this is how `TimeSpan`/`DateTime`/
 `DateTimeOffset` guards work despite not being `INumberBase<T>`. `ThrowIfEqual`/`ThrowIfNotEqual`
 need `T : IEquatable<T>` on .NET 8/9, unconstrained on .NET 10+ (see version note above).
 
 ## Where guards belong
 
 - **Public/protected entry points of public types**: constructors, public methods, public
-  property setters — the boundary where an untrusted caller (another assembly, a caller ignoring
+  property setters, the boundary where an untrusted caller (another assembly, a caller ignoring
   nullable warnings, reflection-driven construction) can hand you a value the compiler never
   checked.
 - **Not every private method.** A `private` helper called only from an already-guarded public
-  method doesn't need its own copy — that's redundant work per call and hides the real contract
+  method doesn't need its own copy, that's redundant work per call and hides the real contract
   behind noise. Trust what the type already guarantees internally.
 - **Regardless of nullable annotations.** A `string` (not `string?`) parameter looks non-null to
-  the compiler, but NRT is compile-time only — guard public entry points anyway.
+  the compiler, but NRT is compile-time only, guard public entry points anyway.
 - **Iterators and `async` methods: guard eagerly, in a non-iterator/non-async wrapper.** A guard
-  written inside an iterator's body compiles into `MoveNext()`, not the call — it doesn't run
+  written inside an iterator's body compiles into `MoveNext()`, not the call, it doesn't run
   until enumeration starts. `async` methods behave the same way: the guard runs when the state
   machine first executes:
 
   ```csharp
-  // ❌ deferred: returns normally, throws only when .MoveNext() is first called
+  // Bad: deferred: returns normally, throws only when .MoveNext() is first called
   static IEnumerable<char> BadIterator(string s)
   {
       ArgumentNullException.ThrowIfNull(s);
       foreach (var c in s) yield return c;
   }
 
-  // ✅ eager: guard in a plain method, iterator logic in a local function
+  // Good: eager: guard in a plain method, iterator logic in a local function
   static IEnumerable<char> GoodIterator(string s)
   {
       ArgumentNullException.ThrowIfNull(s);
@@ -185,28 +185,28 @@ need `T : IEquatable<T>` on .NET 8/9, unconstrained on .NET 10+ (see version not
 
 Against the installed SDK, triggering each rule needs `<AnalysisMode>All</AnalysisMode>`:
 
-- **CA1510** "Use ArgumentNullException throw helper" — fires on `if (x == null) throw new
+- **CA1510** "Use ArgumentNullException throw helper", fires on `if (x == null) throw new
   ArgumentNullException(...)`.
-- **CA1511** "Use ArgumentException throw helper" — fires on `if (string.IsNullOrEmpty(x)) throw
+- **CA1511** "Use ArgumentException throw helper", fires on `if (string.IsNullOrEmpty(x)) throw
   new ArgumentException(...)`, but **only when the message is empty** (`""`); a custom message
   suppresses it, since `ThrowIfNullOrEmpty` has no way to carry one. Enabled as a **suggestion**
-  by default on .NET 10, not a warning — it won't show
+  by default on .NET 10, not a warning, it won't show
   in a plain `dotnet build` until you raise its severity (`dotnet_diagnostic.CA1511.severity =
   warning` in `.editorconfig`) or view it in an IDE.
-- **CA1512** "Use ArgumentOutOfRangeException throw helper" — the range-check equivalent.
-- **CA1513** "Use ObjectDisposedException throw helper" — for hand-written `if (_disposed) throw
+- **CA1512** "Use ArgumentOutOfRangeException throw helper", the range-check equivalent.
+- **CA1513** "Use ObjectDisposedException throw helper", for hand-written `if (_disposed) throw
   new ObjectDisposedException(...)`.
-- **CA1062** — validate arguments of public methods before use; flags a dereference that skips the
+- **CA1062**: validate arguments of public methods before use; flags a dereference that skips the
   guard, not the shape of the guard itself.
-- **CA2208** — correct argument names: catches `throw new ArgumentException(msg, "wrongParam")`
+- **CA2208**: correct argument names: catches `throw new ArgumentException(msg, "wrongParam")`
   where the string doesn't match an actual parameter.
-- **CA2201** "reserved exception type" — throwing `IndexOutOfRangeException` directly produces
+- **CA2201** "reserved exception type", throwing `IndexOutOfRangeException` directly produces
   `warning CA2201: Exception type System.IndexOutOfRangeException is reserved by the runtime`.
-  This is the concrete reason not to throw it yourself for a bad index — use
+  This is the concrete reason not to throw it yourself for a bad index, use
   `ArgumentOutOfRangeException` via the helpers above instead.
 
 `dotnet format analyzers --diagnostics CA1510,CA1511,CA1512,CA1513 --severity info` applies the
-built-in fixers unattended — rewriting `if (string.IsNullOrEmpty(arg)) throw new
+built-in fixers unattended, rewriting `if (string.IsNullOrEmpty(arg)) throw new
 ArgumentException("", nameof(arg));` into `ArgumentException.ThrowIfNullOrEmpty(arg);`.
 `--severity info` is needed because CA1511's default severity is below what `dotnet format` acts
 on otherwise.
@@ -261,7 +261,7 @@ internal static class ArgumentValidation
 ```
 
 `ArgumentValidation.ThrowIfNull(bad)` on `netstandard2.0` throws with `ParamName ==
-"bad"` — `[CallerArgumentExpression]` is a compile-time source feature, so only the attribute
+"bad"`, `[CallerArgumentExpression]` is a compile-time source feature, so only the attribute
 *type* needs to exist; the polyfill is picked up exactly like the real one on newer TFMs. Range
 and disposed polyfills follow the same shape (same method names/parameter order) so the alias swap
 stays source-compatible.
@@ -269,7 +269,7 @@ stays source-compatible.
 ## Custom guards: when and how
 
 Write your own only for domain rules the BCL can't express ("this string must be a valid SKU",
-"this collection must be non-empty") — don't reinvent `ThrowIfNull`/`ThrowIfNegative` under a
+"this collection must be non-empty"), don't reinvent `ThrowIfNull`/`ThrowIfNegative` under a
 different name.
 
 ```csharp
@@ -292,7 +292,7 @@ internal static class OrderValidation
 }
 ```
 
-- **Static**, value plus `[CallerArgumentExpression]` for the parameter name — mirrors the BCL
+- **Static**, value plus `[CallerArgumentExpression]` for the parameter name, mirrors the BCL
   shape.
 - **`[DoesNotReturn]`** informs flow/nullable analysis the same way the BCL's internal throw
   helpers do.
@@ -300,7 +300,7 @@ internal static class OrderValidation
   `csharp-error-handling`'s hot-path throw-helper pattern, which this reuses).
 - **Generic constraints** where the check is type-shaped (`where T : IComparable<T>`) rather than
   hard-coding one numeric type.
-- **Never swallow** — a guard validates and throws, or returns silently on success; it never
+- **Never swallow**: a guard validates and throws, or returns silently on success; it never
   catches, logs-and-continues, or coerces an invalid value into a valid one.
 
 ## Checklist
@@ -309,7 +309,7 @@ internal static class OrderValidation
       matching `ThrowIf*` helper
 - [ ] Two-sided ranges expressed as two `ArgumentOutOfRangeException.ThrowIf*` calls
 - [ ] Bad index/count/length arguments throw `ArgumentOutOfRangeException`, never
-      `IndexOutOfRangeException` (CA2201 — reserved for the runtime)
+      `IndexOutOfRangeException` (CA2201, reserved for the runtime)
 - [ ] Guards live at public/protected entry points, not duplicated into every private helper
 - [ ] Iterator (`yield return`) and `async` methods guard eagerly via a non-iterator/non-async
       wrapper
@@ -323,16 +323,16 @@ internal static class OrderValidation
 
 ## See also
 
-- `csharp-error-handling` — catch/throw correctness generally; the short guard-helper summary this
+- `csharp-error-handling`: catch/throw correctness generally; the short guard-helper summary this
   skill expands on, plus the `[DoesNotReturn]`/`[StackTraceHidden]` hot-path pattern.
-- `csharp-nullability` — the NRT attributes and boundary-guard rationale these guards enforce at
+- `csharp-nullability`: the NRT attributes and boundary-guard rationale these guards enforce at
   runtime.
-- `csharp-nullable-migration` — rolling NRT out across an existing codebase, where guard clauses
+- `csharp-nullable-migration`: rolling NRT out across an existing codebase, where guard clauses
   are often added as part of the migration.
-- `dotnet-analyzers` — running/configuring the analyzer set CA1510-CA1513/CA1062/CA2208/CA2201
+- `dotnet-analyzers`: running/configuring the analyzer set CA1510-CA1513/CA1062/CA2208/CA2201
   belong to.
-- `roslyn-guard-rewriters` — standalone rewriters that convert existing hand-written guards to
+- `roslyn-guard-rewriters`: standalone rewriters that convert existing hand-written guards to
   these helpers, and add missing null guards, at scale without enabling the analyzers.
-- `dotnet-msbuild-usings` — the `<Using Alias>` mechanism behind the `ArgumentExceptionHelper`
+- `dotnet-msbuild-usings`: the `<Using Alias>` mechanism behind the `ArgumentExceptionHelper`
   polyfill pattern.
-- `csharp-api-design` — where argument validation fits into public surface design generally.
+- `csharp-api-design`: where argument validation fits into public surface design generally.

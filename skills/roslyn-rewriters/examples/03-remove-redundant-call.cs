@@ -5,7 +5,7 @@
 #:package Microsoft.CodeAnalysis.Workspaces.MSBuild@5.12.0
 #:package Microsoft.NET.StringTools@18.12.2 ExcludeAssets=runtime PrivateAssets=all
 
-// Semantic rewrite — the case where syntax alone ISN'T enough. Removing a
+// Semantic rewrite, the case where syntax alone ISN'T enough. Removing a
 // redundant `.AsQueryable()` is only safe when the receiver is ALREADY an
 // IQueryable<T>; you can't know that from the syntax, you have to ask the type
 // system. So this loads the real solution through MSBuildWorkspace to get a

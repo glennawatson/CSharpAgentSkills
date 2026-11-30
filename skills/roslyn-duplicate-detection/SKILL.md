@@ -56,4 +56,4 @@ State the `--min-tokens` you used and whether you ran type-1 or type-2 - a lower
 - Syntax-only: no build, no `MSBuildWorkspace`, no project context needed - just `CSharpSyntaxTree.ParseText`. Fast enough to run on every iteration.
 - Method granularity is a feature for the "extract a helper" job and a limitation for fine-grained clones - pair with jscpd when a clone is a fragment, not a whole body.
 - It is throwaway. Keep it in this skill's `examples/`, or drop a copy in a scratch dir - do not commit it into the product repo unless the team wants a standing check.
-- Pin `Microsoft.CodeAnalysis.CSharp` to a version the box already restores (the example pins `4.14.0`); syntax-only parsing does not need the newest line.
+- Pin `Microsoft.CodeAnalysis.CSharp` to the same current stable version as `roslyn-rewriters` (the example pins `5.12.0`).

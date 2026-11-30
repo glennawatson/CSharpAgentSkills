@@ -3,7 +3,7 @@
 
 // Read-only reconnaissance. Before writing a rewriter, find out what's actually
 // there. This walks every .cs file under a folder and prints the distinct class-,
-// method-, and parameter-level attribute names it sees. Syntax-only — no build,
+// method-, and parameter-level attribute names it sees. Syntax-only, no build,
 // no semantic model, nothing mutated.
 //
 // Run:  dotnet run 01-survey-attributes.cs -- /path/to/src
@@ -64,7 +64,7 @@ static void Print(string heading, IEnumerable<string> names)
     Console.WriteLine();
 }
 
-// Skip generated output folders — they aren't yours to rewrite and they skew a survey.
+// Skip generated output folders, they aren't yours to rewrite and they skew a survey.
 static IEnumerable<string> EnumerateSource(string root) =>
     Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
         .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&

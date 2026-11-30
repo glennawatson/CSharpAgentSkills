@@ -10,7 +10,7 @@
 // finds reference-type parameters that are NOT annotated `?` and are
 // dereferenced (member access, element access, delegate invocation) without
 // a prior null check, and inserts `ArgumentNullException.ThrowIfNull(p);`
-// at the top of the body — after any `base(...)`/`this(...)` constructor
+// at the top of the body, after any `base(...)`/`this(...)` constructor
 // initializer, since those already run before the body regardless.
 //
 // It also converts the hand-written CA1510 shape
@@ -45,7 +45,7 @@
 // "Adding null guards at public boundaries", for exactly what it does and
 // does not catch compared to the real analyzer. No analyzer is required to
 // run this tool; the post-rewrite check is build + tests + an idempotent
-// re-run (see SKILL.md, "Recommended order") — enabling the real CA1062 is
+// re-run (see SKILL.md, "Recommended order"), enabling the real CA1062 is
 // an optional extra cross-check, never a prerequisite.
 //
 // Run:  dotnet run add-null-guards.cs -- /path/to/src
@@ -142,7 +142,7 @@ static IEnumerable<MetadataReference> GetReferences()
 }
 
 // Top-level rewriter: dispatches to methods and constructors. Nothing else
-// (properties, indexers, operators, local functions, lambdas) is in scope —
+// (properties, indexers, operators, local functions, lambdas) is in scope,
 // see SKILL.md for why the boundary is drawn there.
 sealed class NullGuardRewriter(SemanticModel model, string path) : CSharpSyntaxRewriter
 {
@@ -214,7 +214,7 @@ sealed class NullGuardRewriter(SemanticModel model, string path) : CSharpSyntaxR
         }
 
         // Convert existing `if (p == null) throw new ArgumentNullException(nameof(p));`
-        // (and the `is null` form) into ThrowIfNull calls first — these already
+        // (and the `is null` form) into ThrowIfNull calls first, these already
         // count as validation, and converting first means the hazard scan below
         // only needs to recognise ONE validation shape (the ThrowIfNull call).
         BlockSyntax? newBody = body;
@@ -287,9 +287,9 @@ sealed class NullGuardRewriter(SemanticModel model, string path) : CSharpSyntaxR
     }
 
     // Emits the short name (`ArgumentNullException.ThrowIfNull`) when that
-    // binds to the real System.ArgumentNullException at `position` — i.e. a
+    // binds to the real System.ArgumentNullException at `position`, i.e. a
     // `using System;` (explicit, global, or implicit) is in scope there and
-    // nothing shadows it — and only qualifies (`System.ArgumentNullException`,
+    // nothing shadows it, and only qualifies (`System.ArgumentNullException`,
     // or `global::System.ArgumentNullException` if `System` itself is
     // shadowed) when it doesn't. See `GuardNames.ResolveThrowIfNull` below.
     private static InvocationExpressionSyntax ThrowIfNullInvocation(SemanticModel model, int position, string paramName) =>
@@ -432,7 +432,7 @@ sealed class NullGuardRewriter(SemanticModel model, string path) : CSharpSyntaxR
         catch (ArgumentException)
         {
             // A synthetic node from the if-throw -> ThrowIfNull conversion pass
-            // earlier in this same run — not part of the tree the model was
+            // earlier in this same run, not part of the tree the model was
             // built from. It was generated directly from parameter.Name, so a
             // text match is exact, not a heuristic.
             return id.Identifier.Text == parameter.Name;
@@ -441,7 +441,7 @@ sealed class NullGuardRewriter(SemanticModel model, string path) : CSharpSyntaxR
 
     // Mirrors CA1062's IsHazardousIfNull: a member access, element access, or
     // delegate invocation where the parameter is the receiver is hazardous;
-    // `p?.Foo` (the ConditionalAccessExpression's own Expression) is not —
+    // `p?.Foo` (the ConditionalAccessExpression's own Expression) is not,
     // it's already null-safe by construction.
     private static bool IsHazardousUse(IdentifierNameSyntax id) => id.Parent switch
     {
@@ -449,7 +449,7 @@ sealed class NullGuardRewriter(SemanticModel model, string path) : CSharpSyntaxR
         ElementAccessExpressionSyntax ea => ea.Expression == id,
         ConditionalAccessExpressionSyntax => false,
         InvocationExpressionSyntax inv => inv.Expression == id,
-        // foreach (x in p) calls p.GetEnumerator() under the hood — hazardous
+        // foreach (x in p) calls p.GetEnumerator() under the hood, hazardous
         // even though there's no MemberAccessExpressionSyntax in the syntax.
         ForEachStatementSyntax fe => fe.Expression == id,
         _ => false,
@@ -457,7 +457,7 @@ sealed class NullGuardRewriter(SemanticModel model, string path) : CSharpSyntaxR
 }
 
 // Converts the CA1510 shape into a ThrowIfNull call. Does not descend into
-// nested lambdas/local functions — an if-throw there guards a different
+// nested lambdas/local functions, an if-throw there guards a different
 // (possibly shadowed) scope, not the enclosing method's eager prologue.
 sealed class IfThrowToThrowIfNullRewriter(SemanticModel model, IMethodSymbol method) : CSharpSyntaxRewriter
 {
@@ -560,13 +560,13 @@ sealed class IfThrowToThrowIfNullRewriter(SemanticModel model, IMethodSymbol met
 }
 
 // Shared by both rewriters above: resolves the type name to emit so the output
-// reads like the stock CA1510 fixer's — a short name
+// reads like the stock CA1510 fixer's, a short name
 // (`ArgumentNullException.ThrowIfNull`) when that binds to the real
 // System.ArgumentNullException at the insertion point (honouring whatever
-// `using`s — explicit, global, or implicit — are in scope there), qualified
+// `using`s, explicit, global, or implicit, are in scope there), qualified
 // with the namespace when it doesn't (no `using System;`), and `global::`
 // qualified only if `System` itself is shadowed at that point. Resolved via
-// speculative binding — not a text check for `using System;` — because usings,
+// speculative binding, not a text check for `using System;`, because usings,
 // aliases, and local-type shadowing all affect what a bare identifier means at
 // a given position, and only the binder actually knows.
 static class GuardNames
@@ -603,7 +603,7 @@ static class GuardNames
         catch (ArgumentException)
         {
             // Position isn't a valid speculative-binding location (shouldn't
-            // happen for a position inside a member body) — fail safe to
+            // happen for a position inside a member body), fail safe to
             // "doesn't bind" rather than throw out of a rewrite pass.
             return default;
         }

@@ -1,18 +1,18 @@
 ---
 name: dotnet-file-based-apps
-description: Use whenever you need to run throwaway C#/.NET code — an allocation or timing probe, a Roslyn query or rewriter, an API-shape spike, a compiler-behaviour test, an analyzer false-positive repro. .NET 10+ runs a single `.cs` file directly via `dotnet run app.cs`, with NuGet packages, SDK and MSBuild properties declared inline as `#:` directives. Never scaffold a `.csproj` + `Program.cs` pair for throwaway work.
+description: Use whenever you need to run throwaway C#/.NET code, an allocation or timing probe, a Roslyn query or rewriter, an API-shape spike, a compiler-behaviour test, an analyzer false-positive repro. .NET 10+ runs a single `.cs` file directly via `dotnet run app.cs`, with NuGet packages, SDK and MSBuild properties declared inline as `#:` directives. Never scaffold a `.csproj` + `Program.cs` pair for throwaway work.
 ---
 
-# File-based apps — the default way to run throwaway .NET code
+# File-based apps: the default way to run throwaway .NET code
 
 **A `.csproj` + `Program.cs` pair is the wrong shape for a throwaway program.** Since .NET 10, `dotnet run app.cs` builds and runs a single C# file with no project file at all. Packages, SDK and MSBuild properties are declared inline. One file, one command, nothing to clean up.
 
-Reach for this for: allocation and timing probes, Roslyn discovery and rewriter programs, "does the compiler actually allow this?" spikes, analyzer false-positive repros, and any other few-dozen-line program whose whole purpose is to answer one question and then be deleted. The same file is also the right tool for ad-hoc scripting that would otherwise reach for Python/Node/shell — file IO, HTTP calls, JSON/XML/CSV parsing, process control. Parse structured data with a real parser instead of pattern-matching it with regex; a `.cs` file with `System.Text.Json`/`System.Xml`/a CSV package is more reliable than a line-oriented text filter and no harder to write.
+Reach for this for: allocation and timing probes, Roslyn discovery and rewriter programs, "does the compiler actually allow this?" spikes, analyzer false-positive repros, and any other few-dozen-line program whose whole purpose is to answer one question and then be deleted. The same file is also the right tool for ad-hoc scripting that would otherwise reach for Python/Node/shell, file IO, HTTP calls, JSON/XML/CSV parsing, process control. Parse structured data with a real parser instead of pattern-matching it with regex; a `.cs` file with `System.Text.Json`/`System.Xml`/a CSV package is more reliable than a line-oriented text filter and no harder to write.
 
 ## The shape
 
 ```csharp
-#:package Microsoft.CodeAnalysis.CSharp@4.14.0
+#:package Microsoft.CodeAnalysis.CSharp@5.12.0
 
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -32,26 +32,26 @@ All go at the top of the file, prefixed `#:`.
 | Directive | Purpose |
 | --- | --- |
 | `#:package Name@Version` | NuGet reference. `@*` for latest. A bare name only resolves under central package management |
-| `#:property Key=Value` | Any MSBuild property — `TargetFramework`, `LangVersion`, `Optimize`, `PublishAot` |
+| `#:property Key=Value` | Any MSBuild property, `TargetFramework`, `LangVersion`, `Optimize`, `PublishAot` |
 | `#:sdk Microsoft.NET.Sdk.Web` | Non-default SDK |
-| `#:project ../Lib/Lib.csproj` | Reference a real project — how you probe *this repo's* types |
+| `#:project ../Lib/Lib.csproj` | Reference a real project, how you probe *this repo's* types |
 | `#:include helpers.cs` | Pull in another file (SDK 10.0.300+). Cannot add top-level statements |
 
-Pipe from stdin for one-liners: `echo 'Console.WriteLine(1);' | dotnet run -`. Stdin mode materializes the piped source into its own runfile cache directory rather than building in place, so it does **not** pick up a `Directory.Build.props`/`Directory.Packages.props`/`nuget.config` from the caller's current directory the way `dotnet run file.cs` picks one up from the file's own directory and parents — `global.json` SDK pinning still applies to both. See `dotnet-run` for details.
+Pipe from stdin for one-liners: `echo 'Console.WriteLine(1);' | dotnet run -`. Stdin mode materializes the piped source into its own runfile cache directory rather than building in place, so it does **not** pick up a `Directory.Build.props`/`Directory.Packages.props`/`nuget.config` from the caller's current directory the way `dotnet run file.cs` picks one up from the file's own directory and parents, `global.json` SDK pinning still applies to both. See `dotnet-run` for details.
 
-Pass environment variables to the run without exporting them in the shell: `dotnet run probe.cs -e FOO=bar` (repeatable). Format a file-based app the same way as a project: `dotnet format probe.cs` (SDK 11+) runs analyzers/style fixers directly against the single file — no `.csproj` needed for either.
+Pass environment variables to the run without exporting them in the shell: `dotnet run probe.cs -e FOO=bar` (repeatable). Format a file-based app the same way as a project: `dotnet format probe.cs` (SDK 11+) runs analyzers/style fixers directly against the single file, no `.csproj` needed for either.
 
 ## .NET 11: multi-file apps (net11.0+ SDK)
 
 `#:include` (present since SDK 10.0.300) is unchanged in shape, but SDK 11 rounds out the workflow around it:
 
 - `dotnet format <entry>.cs` now works on a file-based app and fixes style/analyzer issues across the entry file and its `#:include`d files together.
-- Native AOT publishes of file-based apps can **reuse prior publish output**, so iterating on a probe that publishes AOT (`dotnet publish app.cs -p:PublishAot=true`) is noticeably faster on the second and later runs — no code change needed to opt in.
+- Native AOT publishes of file-based apps can **reuse prior publish output**, so iterating on a probe that publishes AOT (`dotnet publish app.cs -p:PublishAot=true`) is noticeably faster on the second and later runs, no code change needed to opt in.
 - `dotnet project convert app.cs` still generates the equivalent multi-file `.csproj`/`Program.cs` layout when a probe graduates past throwaway, `#:include` files and all.
 
 ## The two traps that will bite you
 
-**1. Implicit build files are inherited from parent directories.** A file-based app picks up `Directory.Build.props`, `Directory.Packages.props`, `nuget.config` and `global.json` from its own directory *and every parent*. Drop a probe inside a repo and it inherits that repo's `TreatWarningsAsErrors`, its full analyzer set, and its central package versions — so your ten-line probe fails on the repo's style rules instead of answering your question.
+**1. Implicit build files are inherited from parent directories.** A file-based app picks up `Directory.Build.props`, `Directory.Packages.props`, `nuget.config` and `global.json` from its own directory *and every parent*. Drop a probe inside a repo and it inherits that repo's `TreatWarningsAsErrors`, its full analyzer set, and its central package versions, so your ten-line probe fails on the repo's style rules instead of answering your question.
 
 **Put throwaway probes outside the repo tree** (the session scratchpad is ideal). Use `#:project` to reach back in when you need the repo's own types. If you must keep one inside a repo, give it its own directory with an isolating `Directory.Build.props`.
 
@@ -91,20 +91,20 @@ internal sealed record Res(string id);
 internal partial class AppJson : JsonSerializerContext;
 ```
 
-Reading only? `JsonDocument`/`JsonNode` need no context — reach for those to poke at a response without declaring types.
+Reading only? `JsonDocument`/`JsonNode` need no context, reach for those to poke at a response without declaring types.
 
 ## Calling a reference implementation in another language
 
-When the goal is to compare against a reference implementation's own library (a formatter, a parser, a linter written in another language) rather than to script something, a single `.cs` app can own the whole comparison: it spawns the other runtime with `System.Diagnostics.Process`, passes the input as JSON on stdin, reads the result as JSON from stdout, and parses it with a `JsonSerializerContext` as above. The other language is a thin adapter around its library — no logic, no file editing — and the `.cs` app is what decides the process arguments, working directory, and how the result is asserted against.
+When the goal is to compare against a reference implementation's own library (a formatter, a parser, a linter written in another language) rather than to script something, a single `.cs` app can own the whole comparison: it spawns the other runtime with `System.Diagnostics.Process`, passes the input as JSON on stdin, reads the result as JSON from stdout, and parses it with a `JsonSerializerContext` as above. The other language is a thin adapter around its library (no logic, no file editing) and the `.cs` app is what decides the process arguments, working directory, and how the result is asserted against.
 
 ## When a real project is still right
 
 Eject when the thing stops being throwaway: multiple source files that need to co-evolve, something you'll commit and maintain, or anything needing a test project. `dotnet project convert app.cs` generates the equivalent `.csproj` from your directives.
 
-Benchmarks are the notable exception — BenchmarkDotNet wants a real Release-configured project, so `csharp-performance` still applies there. A quick allocation *probe* using `GC.GetAllocatedBytesForCurrentThread` is fine as a file-based app; a committed benchmark suite is not.
+Benchmarks are the notable exception, BenchmarkDotNet wants a real Release-configured project, so `csharp-performance` still applies there. A quick allocation *probe* using `GC.GetAllocatedBytesForCurrentThread` is fine as a file-based app; a committed benchmark suite is not.
 
 ## Related
 
-- `roslyn-discovery`, `roslyn-rewriters`, `roslyn-duplicate-detection` — all built on this harness
-- `csharp-assembly-inspection` — same harness, pointed at compiled output
-- `csharp-performance` — for real benchmarks rather than throwaway probes
+- `roslyn-discovery`, `roslyn-rewriters`, `roslyn-duplicate-detection`, all built on this harness
+- `csharp-assembly-inspection`: same harness, pointed at compiled output
+- `csharp-performance`: for real benchmarks rather than throwaway probes

@@ -1,22 +1,22 @@
 ---
 name: csharp-nunit
-description: Use when writing or reviewing C#/.NET tests with modern NUnit (4.x) — the constraint model, `Assert.EnterMultipleScope()`, lifecycle and parallelism attributes, data-driven tests, and running on Microsoft.Testing.Platform. Steers away from NUnit 2/3-era idioms (classic asserts, `Assert.Multiple(() => ...)`, format-string messages). Pairs with the tdd skill.
+description: Use when writing or reviewing C#/.NET tests with modern NUnit (4.x), the constraint model, `Assert.EnterMultipleScope()`, lifecycle and parallelism attributes, data-driven tests, and running on Microsoft.Testing.Platform. Steers away from NUnit 2/3-era idioms (classic asserts, `Assert.Multiple(() => ...)`, format-string messages). Pairs with the tdd skill.
 ---
 
 # Writing decent NUnit tests
 
-NUnit 4.x is the constraint model (`Assert.That(actual, constraint)`) running by default on VSTest, with first-class support for **Microsoft.Testing.Platform** via NUnit3TestAdapter's NUnit runner. This skill targets NUnit 4.6.x with NUnit.Analyzers — treat the analyzer as required, not optional.
+NUnit 4.x is the constraint model (`Assert.That(actual, constraint)`) running by default on VSTest, with first-class support for **Microsoft.Testing.Platform** via NUnit3TestAdapter's NUnit runner. This skill targets NUnit 4.6.x with NUnit.Analyzers, treat the analyzer as required, not optional.
 
 ## Don't write NUnit 2/3-era tests
 
 A lot of NUnit code online still shows classic asserts and lambda-based multiple assertions. In NUnit 4 these are **legacy, not idiomatic**:
 
 ```csharp
-// ❌ Classic assert — moved to NUnit.Framework.Legacy in NUnit 4, don't reach for it in new code
+// Bad: Classic assert, moved to NUnit.Framework.Legacy in NUnit 4, don't reach for it in new code
 ClassicAssert.AreEqual(expected, actual);
 Assert.IsNotNull(thing);
 
-// ❌ Assert.Multiple with a lambda — allocates a closure, and awaiting inside the
+// Bad: Assert.Multiple with a lambda, allocates a closure, and awaiting inside the
 // lambda doesn't do what you think (the delegate isn't awaited by Assert.Multiple)
 Assert.Multiple(() =>
 {
@@ -26,10 +26,10 @@ Assert.Multiple(() =>
 ```
 
 ```csharp
-// ✅ Constraint model, always
+// Good: Constraint model, always
 Assert.That(actual, Is.EqualTo(expected));
 
-// ✅ Disposable multiple-assertion scope (NUnit 4.2+) — no lambda, no closure
+// Good: Disposable multiple-assertion scope (NUnit 4.2+), no lambda, no closure
 using (Assert.EnterMultipleScope())
 {
     Assert.That(a, Is.EqualTo(1));
@@ -37,17 +37,17 @@ using (Assert.EnterMultipleScope())
 }
 ```
 
-If you're maintaining an old suite full of `ClassicAssert`/`StringAssert`/`CollectionAssert`, that's `NUnit.Framework.Legacy` — leave it if migrating wholesale is out of scope, but don't add more of it.
+If you're maintaining an old suite full of `ClassicAssert`/`StringAssert`/`CollectionAssert`, that's `NUnit.Framework.Legacy`, leave it if migrating wholesale is out of scope, but don't add more of it.
 
 ## `Assert.EnterMultipleScope()` instead of `Assert.Multiple(() => ...)`
 
-Introduced in **NUnit 4.2**, `Assert.EnterMultipleScope()` returns an `IDisposable` that you open with a `using` block (or `using var`). It replaced the lambda form as the preferred API — NUnit's own analyzer (`NUnit2045`/`NUnit2056`) now nudges `Assert.Multiple(() => ...)` toward it.
+Introduced in **NUnit 4.2**, `Assert.EnterMultipleScope()` returns an `IDisposable` that you open with a `using` block (or `using var`). It replaced the lambda form as the preferred API, NUnit's own analyzer (`NUnit2045`/`NUnit2056`) now nudges `Assert.Multiple(() => ...)` toward it.
 
 Why it's better than the lambda:
 
-- **No closure allocation** and no delegate indirection — it's a plain scope, not a callback.
-- **Works naturally with `await` inside the block.** The lambda form's delegate is a `Func<Task>` only if you opt in, and awaiting the wrong overload silently doesn't collect failures the way you expect. A `using` scope has no such trap — `await` freely between assertions and every `Assert.That` inside is still gathered.
-- **Clearer stack traces** — failures point at the actual assertion line inside the `using` block instead of a lambda frame.
+- **No closure allocation** and no delegate indirection, it's a plain scope, not a callback.
+- **Works naturally with `await` inside the block.** The lambda form's delegate is a `Func<Task>` only if you opt in, and awaiting the wrong overload silently doesn't collect failures the way you expect. A `using` scope has no such trap, `await` freely between assertions and every `Assert.That` inside is still gathered.
+- **Clearer stack traces**: failures point at the actual assertion line inside the `using` block instead of a lambda frame.
 
 ```csharp
 [Test]
@@ -66,9 +66,9 @@ public async Task GetOrder_ReturnsExpectedFields()
 }
 ```
 
-Scopes nest and compose across `async` calls in the same method — there's no separate `Assert.MultipleAsync`; `EnterMultipleScope()` is the one API for both sync and async bodies. If you're stuck on NUnit 3, `Assert.Multiple(() => ...)` is the only option — upgrade if you can.
+Scopes nest and compose across `async` calls in the same method, there's no separate `Assert.MultipleAsync`; `EnterMultipleScope()` is the one API for both sync and async bodies. If you're stuck on NUnit 3, `Assert.Multiple(() => ...)` is the only option, upgrade if you can.
 
-## The constraint model — `Assert.That` is the only assert you write
+## The constraint model: `Assert.That` is the only assert you write
 
 ```csharp
 Assert.That(actual, Is.EqualTo(expected));
@@ -80,7 +80,7 @@ Assert.That(text, Does.Contain("world"));
 Assert.That(text, Does.StartWith("hello"));
 ```
 
-**Compound constraints** — `.And` / `.Or` chain onto the same actual value, and `Has.Property("Name").EqualTo(...)` reaches into a member without a separate variable:
+**Compound constraints**: `.And` / `.Or` chain onto the same actual value, and `Has.Property("Name").EqualTo(...)` reaches into a member without a separate variable:
 
 ```csharp
 Assert.That(value, Is.GreaterThan(0).And.LessThan(10));
@@ -93,20 +93,20 @@ Compose one expressive constraint instead of several asserts on the same value. 
 ### Exceptions
 
 ```csharp
-// Sync — constraint model
+// Sync, constraint model
 Assert.That(() => sut.Divide(1, 0), Throws.TypeOf<DivideByZeroException>().With.Message.Contains("zero"));
 
-// Async delegate — assert against the result of the awaited call
+// Async delegate, assert against the result of the awaited call
 await Assert.ThatAsync(async () => await sut.AddAsync(2, 3), Is.EqualTo(5));
 
-// Classic exception helper for async void-ish throws — still the standard way to assert an async Task throws
+// Classic exception helper for async void-ish throws, still the standard way to assert an async Task throws
 Assert.ThrowsAsync<InvalidOperationException>(async () =>
 {
     await sut.FailingOperationAsync();
 });
 ```
 
-`Assert.ThatAsync` applies a constraint to the *result* of an async delegate (`Func<Task<T>>`) and must be awaited — it isn't a polling helper. For polling a value until it settles, use the `.After(timeoutMs, pollIntervalMs)` modifier on a normal constraint:
+`Assert.ThatAsync` applies a constraint to the *result* of an async delegate (`Func<Task<T>>`) and must be awaited, it isn't a polling helper. For polling a value until it settles, use the `.After(timeoutMs, pollIntervalMs)` modifier on a normal constraint:
 
 ```csharp
 Assert.That(() => cache.IsWarmed, Is.True.After(2000, 20));
@@ -114,26 +114,26 @@ Assert.That(() => cache.IsWarmed, Is.True.After(2000, 20));
 
 ### Messages are interpolated strings, not format args
 
-NUnit 4 dropped the `params object[]` composite-format overloads. The message parameter is a plain string or an interpolated string — no separate format arguments:
+NUnit 4 dropped the `params object[]` composite-format overloads. The message parameter is a plain string or an interpolated string, no separate format arguments:
 
 ```csharp
-// ❌ NUnit 3 style — no longer compiles against modern overloads
+// Bad: NUnit 3 style, no longer compiles against modern overloads
 Assert.That(actual, Is.EqualTo(expected), "Expected {0} but got {1}", expected, actual);
 
-// ✅ NUnit 4 — interpolate directly; only formats the string if the assertion actually fails
+// Good: NUnit 4, interpolate directly; only formats the string if the assertion actually fails
 Assert.That(actual, Is.EqualTo(expected), $"Expected {expected} but got {actual}");
 ```
 
 ## Lifecycle
 
-Default fixture lifecycle creates **one instance of the fixture class for the whole class**, so instance fields persist across `[Test]` methods unless reset in `[SetUp]`. Opt into a fresh instance per test instead — it's safer, especially once you parallelize:
+Default fixture lifecycle creates **one instance of the fixture class for the whole class**, so instance fields persist across `[Test]` methods unless reset in `[SetUp]`. Opt into a fresh instance per test instead, it's safer, especially once you parallelize:
 
 ```csharp
 [TestFixture]
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public class OrderServiceTests
 {
-    private readonly OrderService _sut = new();   // fine to init inline — a new instance every test
+    private readonly OrderService _sut = new();   // fine to init inline, a new instance every test
 
     [SetUp]
     public void SetUp() { /* only for things that can't be a field initializer, e.g. async setup */ }
@@ -143,10 +143,10 @@ public class OrderServiceTests
 }
 ```
 
-- With `InstancePerTestCase`, plain field initializers or a constructor can do what `[SetUp]` does — reach for `[SetUp]`/`[TearDown]` only when setup needs to be `async Task` (constructors can't be async) or needs the `TestContext`.
-- `IDisposable`/`IAsyncDisposable` on the fixture is honored per instance under `InstancePerTestCase`, so it's a reasonable teardown spot too — pick one pattern (hooks or dispose) per fixture, don't mix.
-- `[OneTimeSetUp]`/`[OneTimeTearDown]` are still per-class (static-ish, run once regardless of instance lifecycle) — use them only for genuinely expensive shared resources (a container, a compiled schema), and make the fixture `[NonParallelizable]` if that resource isn't safe for concurrent use.
-- Async setup: `[SetUp]`/`[OneTimeSetUp]` can be `async Task` — never `async void`.
+- With `InstancePerTestCase`, plain field initializers or a constructor can do what `[SetUp]` does, reach for `[SetUp]`/`[TearDown]` only when setup needs to be `async Task` (constructors can't be async) or needs the `TestContext`.
+- `IDisposable`/`IAsyncDisposable` on the fixture is honored per instance under `InstancePerTestCase`, so it's a reasonable teardown spot too, pick one pattern (hooks or dispose) per fixture, don't mix.
+- `[OneTimeSetUp]`/`[OneTimeTearDown]` are still per-class (static-ish, run once regardless of instance lifecycle), use them only for genuinely expensive shared resources (a container, a compiled schema), and make the fixture `[NonParallelizable]` if that resource isn't safe for concurrent use.
+- Async setup: `[SetUp]`/`[OneTimeSetUp]` can be `async Task`, never `async void`.
 
 ## Parallelism
 
@@ -159,10 +159,10 @@ public class OrderServiceTests { ... }
 [assembly: LevelOfParallelism(4)]
 ```
 
-- Put `[Parallelizable(ParallelScope.All)]` on fixtures by default; reserve `[NonParallelizable]` for a fixture that genuinely shares a resource (a fixed port, a shared file, a singleton you can't isolate) — treat needing it as a prompt to isolate the resource instead, not a default.
+- Put `[Parallelizable(ParallelScope.All)]` on fixtures by default; reserve `[NonParallelizable]` for a fixture that genuinely shares a resource (a fixed port, a shared file, a singleton you can't isolate), treat needing it as a prompt to isolate the resource instead, not a default.
 - Avoid `static` mutable state in the fixture or the code under test; combined with `InstancePerTestCase` and parallel execution, static state is exactly what races.
 - Output is not a check. Never use `Console.WriteLine` or `TestContext.Out` in place of an assertion: a test that prints a value still passes when the value is wrong. To find an unknown expected value, assert what you expect and read the actual value from the failure message, or explore in a scratch app outside the repo. Use `TestContext.Out.WriteLine(...)` only for genuine diagnostics alongside real assertions; it is captured per test, unlike `Console.WriteLine` under parallel runs. `TestContext.CurrentContext` exposes the running test's name, properties and work directory.
-- `[CancelAfter(ms)]` on a test cancels a `CancellationToken` parameter after the timeout — accept the token and thread it through, the same way you would for a real caller-supplied cancellation:
+- `[CancelAfter(ms)]` on a test cancels a `CancellationToken` parameter after the timeout, accept the token and thread it through, the same way you would for a real caller-supplied cancellation:
 
 ```csharp
 [Test]
@@ -193,9 +193,9 @@ private static IEnumerable<TestCaseData> Cases()
 }
 ```
 
-- Prefer a `static` typed source method returning `IEnumerable<TestCaseData>` over `object[]` arrays — `.SetName(...)` gives readable test explorer names, `.Returns(...)` lets the test method itself return a value for NUnit to compare.
+- Prefer a `static` typed source method returning `IEnumerable<TestCaseData>` over `object[]` arrays, `.SetName(...)` gives readable test explorer names, `.Returns(...)` lets the test method itself return a value for NUnit to compare.
 - `[Values(1, 2, 3)]` on a parameter + another `[Values(...)]` on a second parameter gives the **combinatorial** cross-product by default; add `[Combinatorial]`/`[Pairwise]`/`[Sequential]` on the method to control the strategy explicitly. `[Range(1, 10, 2)]` generates a numeric sequence.
-- Generic test fixtures (`[TestFixture(typeof(int))]` over a class with a generic type parameter) exist for testing the same behavior across types — reach for them before hand-duplicating a fixture per type.
+- Generic test fixtures (`[TestFixture(typeof(int))]` over a class with a generic type parameter) exist for testing the same behavior across types, reach for them before hand-duplicating a fixture per type.
 
 ## Running: Microsoft.Testing.Platform vs VSTest
 
@@ -217,7 +217,7 @@ With that in place, `dotnet run` in the test project executes the suite directly
 }
 ```
 
-Once that's set, **every** test project `dotnet test` touches is expected to be MTP-enabled — mixing an MTP project with a VSTest-only project in the same `dotnet test` invocation is an error. Filtering uses the familiar VSTest-style expression on both paths: `dotnet test --filter "FullyQualifiedName~Add_Cases"`. `--list-tests` enumerates discovered tests without running them.
+Once that's set, **every** test project `dotnet test` touches is expected to be MTP-enabled, mixing an MTP project with a VSTest-only project in the same `dotnet test` invocation is an error. Filtering uses the familiar VSTest-style expression on both paths: `dotnet test --filter "FullyQualifiedName~Add_Cases"`. `--list-tests` enumerates discovered tests without running them.
 
 Required package set:
 
@@ -241,18 +241,18 @@ Treat `NUnit.Analyzers` as required, not optional, and build with warnings as er
 
 ## Async tests
 
-- Every test that awaits anything is `async Task` — never `async void`. An `async void` test can't be awaited by the runner, so a failure inside it can crash the process instead of failing the test.
-- Never block on async work with `.Result` or `.GetAwaiter().GetResult()` inside a test — `await` it. Blocking risks deadlocks and defeats the point of `[CancelAfter]`/timeout handling, which relies on being able to observe cancellation through the awaited chain.
+- Every test that awaits anything is `async Task`, never `async void`. An `async void` test can't be awaited by the runner, so a failure inside it can crash the process instead of failing the test.
+- Never block on async work with `.Result` or `.GetAwaiter().GetResult()` inside a test, `await` it. Blocking risks deadlocks and defeats the point of `[CancelAfter]`/timeout handling, which relies on being able to observe cancellation through the awaited chain.
 - `Assert.ThrowsAsync<T>(...)` for asserting an async delegate throws; `Assert.ThatAsync(...)` for asserting a constraint against an async delegate's result. Both must be awaited.
 
 ## Migrating from NUnit 3
 
 | NUnit 3 idiom | NUnit 4 replacement |
 |---|---|
-| `Assert.AreEqual(expected, actual)` / `Assert.IsTrue(x)` | `Assert.That(actual, Is.EqualTo(expected))` / `Assert.That(x, Is.True)` — or `NUnit.Framework.Legacy.ClassicAssert` if you truly can't touch the call site yet |
+| `Assert.AreEqual(expected, actual)` / `Assert.IsTrue(x)` | `Assert.That(actual, Is.EqualTo(expected))` / `Assert.That(x, Is.True)`, or `NUnit.Framework.Legacy.ClassicAssert` if you truly can't touch the call site yet |
 | `StringAssert.*` / `CollectionAssert.*` | `Assert.That(...)` with `Does.*` / `Is.EquivalentTo(...)` / `Has.*`, or `NUnit.Framework.Legacy.StringAssert` / `CollectionAssert` as a fallback |
 | `Assert.Multiple(() => { ... })` | `using (Assert.EnterMultipleScope()) { ... }` |
-| `Assert.That(actual, Is.EqualTo(expected), "msg {0}", arg)` | `Assert.That(actual, Is.EqualTo(expected), $"msg {arg}")` — composite-format overloads are gone |
+| `Assert.That(actual, Is.EqualTo(expected), "msg {0}", arg)` | `Assert.That(actual, Is.EqualTo(expected), $"msg {arg}")`, composite-format overloads are gone |
 | Default one-instance-per-fixture lifecycle assumed safe under parallel runs | Explicit `[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]` when you want fresh state per test |
 | Hand-rolled `Task.Delay` + re-check loops for eventual state | `Is.<Constraint>.After(timeoutMs, pollIntervalMs)` |
 | `dotnet test` always meant VSTest | `dotnet test` can run on Microsoft.Testing.Platform via `EnableNUnitRunner` + `global.json` `test.runner` |

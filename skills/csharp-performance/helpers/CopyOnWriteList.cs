@@ -1,10 +1,10 @@
-// Drop-in helper — change the namespace to suit your project.
+// Drop-in helper, change the namespace to suit your project.
 namespace PerfHelpers;
 
 /// <summary>
 /// A list tuned for many concurrent reads and rare writes. Readers see an immutable snapshot
 /// with no locking; writers clone and publish a new array under a lock. Trade write cost (an
-/// array copy) for lock-free, allocation-free reads — ideal for registries, handler lists, and
+/// array copy) for lock-free, allocation-free reads, ideal for registries, handler lists, and
 /// converter tables read far more often than they change.
 /// </summary>
 /// <typeparam name="T">Element type.</typeparam>

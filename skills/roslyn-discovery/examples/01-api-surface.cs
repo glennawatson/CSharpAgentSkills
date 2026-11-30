@@ -1,8 +1,8 @@
 #!/usr/bin/dotnet run
 #:package Microsoft.CodeAnalysis.CSharp@5.12.0
 
-// Discover the PUBLIC API SURFACE of a codebase — every public/protected type and
-// member — and flag the ones missing XML documentation. Useful for API review,
+// Discover the PUBLIC API SURFACE of a codebase, every public/protected type and
+// member, and flag the ones missing XML documentation. Useful for API review,
 // spotting accidental `public`, and finding undocumented surface before a release.
 // Syntax-only: no build, no semantic model, nothing mutated. Fast.
 //

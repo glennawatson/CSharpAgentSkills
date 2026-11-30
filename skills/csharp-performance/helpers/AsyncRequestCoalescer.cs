@@ -1,4 +1,4 @@
-// Drop-in helper — change the namespace to suit your project.
+// Drop-in helper, change the namespace to suit your project.
 using System.Collections.Concurrent;
 
 namespace PerfHelpers;

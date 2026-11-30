@@ -4,7 +4,7 @@
 // Nullable-migration rewriter: the "provably returns null" mechanical case.
 // A method whose body literally does `return null;` (or `=> null;`) has an
 // implicit null contract whether or not the type says so. This makes it
-// honest by adding `?` to the return type — nothing else.
+// honest by adding `?` to the return type, nothing else.
 //
 // It deliberately SKIPS cases that need judgement, not proof:
 //   - already-annotated return types (`string?`)            -- nothing to do
@@ -50,7 +50,7 @@ foreach (var path in paths)
     trees.Add((path, CSharpSyntaxTree.ParseText(text, path: path)));
 }
 
-// A throwaway compilation just to get a semantic model — not a real build.
+// A throwaway compilation just to get a semantic model, not a real build.
 // References come from the trusted platform assemblies of the SDK running
 // this script, which is enough to resolve BCL types like object/string/List<T>.
 var compilation = CSharpCompilation.Create(
@@ -69,7 +69,7 @@ foreach (var (path, tree) in trees)
     var newRoot = rewriter.Visit(root);
     if (newRoot == root)
     {
-        continue;   // nothing in this file qualified — leave it completely alone
+        continue;   // nothing in this file qualified, leave it completely alone
     }
 
     changed++;
@@ -106,7 +106,7 @@ static IEnumerable<MetadataReference> GetReferences()
 
 // Adds `?` to a method's return type when the body provably returns a null
 // literal and none of the "needs judgement" exclusions apply. Semantic model
-// is required for three of the four checks below — this can't be done from
+// is required for three of the four checks below, this can't be done from
 // syntax alone.
 sealed class NullReturnAnnotator(SemanticModel model) : CSharpSyntaxRewriter
 {
@@ -153,7 +153,7 @@ sealed class NullReturnAnnotator(SemanticModel model) : CSharpSyntaxRewriter
     {
         reason = "";
 
-        // Already `string?` etc. — nothing to do.
+        // Already `string?` etc., nothing to do.
         if (node.ReturnType is NullableTypeSyntax)
         {
             return false;
@@ -173,14 +173,14 @@ sealed class NullReturnAnnotator(SemanticModel model) : CSharpSyntaxRewriter
             return false;
         }
 
-        // Bare `T` — nullability of a generic parameter is a contract
+        // Bare `T`, nullability of a generic parameter is a contract
         // decision (`T?`, `where T : class`, or leave as-is), not mechanical.
         if (returnType.TypeKind == TypeKind.TypeParameter)
         {
             return false;
         }
 
-        // `override` — changing this return type is a signature covariance
+        // `override`, changing this return type is a signature covariance
         // change; the base method (and every other override) needs the same
         // change decided deliberately, not mechanically per-override.
         if (symbol.IsOverride)
@@ -188,7 +188,7 @@ sealed class NullReturnAnnotator(SemanticModel model) : CSharpSyntaxRewriter
             return false;
         }
 
-        // Explicit or implicit interface implementation — same reasoning:
+        // Explicit or implicit interface implementation, same reasoning:
         // the interface's contract is what should change, if anything, and
         // that affects every other implementer.
         if (symbol.ExplicitInterfaceImplementations.Length > 0)

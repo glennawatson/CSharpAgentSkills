@@ -1,6 +1,6 @@
 ---
 name: csharp-json-source-generation
-description: Use when writing or reviewing C#/.NET code that serializes or deserializes JSON — declaring a System.Text.Json JsonSerializerContext, choosing GenerationMode and naming/ignore options, wiring a context into JsonSerializerOptions/HttpClient/Refit, polymorphism and enums-as-strings with source gen, and catching accidental reflection-based serialization before it breaks trimming or Native AOT.
+description: Use when writing or reviewing C#/.NET code that serializes or deserializes JSON, declaring a System.Text.Json JsonSerializerContext, choosing GenerationMode and naming/ignore options, wiring a context into JsonSerializerOptions/HttpClient/Refit, polymorphism and enums-as-strings with source gen, and catching accidental reflection-based serialization before it breaks trimming or Native AOT.
 ---
 
 # System.Text.Json source generation
@@ -30,14 +30,14 @@ internal partial class AppJson : JsonSerializerContext;
   containers: `Order` and `List<Order>` are separate roots, and registering one does not register
   the other. Register every closed generic shape a method actually sends or reads (`Order[]`,
   `List<Order>`, `Order?`, …).
-- A property typed `object` needs its *runtime* type registered too — the generator can't infer
+- A property typed `object` needs its *runtime* type registered too, the generator can't infer
   what you'll assign at runtime.
-- `partial class Foo : JsonSerializerContext` — the compiler fills in the body. Keep it `internal`
+- `partial class Foo : JsonSerializerContext`: the compiler fills in the body. Keep it `internal`
   unless another assembly needs the generated `TypeInfo` properties directly.
 - **Always set `JsonSourceGenerationOptions(JsonSerializerDefaults.Web)`** (or your own naming
   policy) on every context. A context with no options expects exact-case PascalCase property names.
   A service sending `{"id":5,"customer":"Ada"}` into a plain context silently deserializes into an
-  object of default values — no exception, wrong data. An `Order(int Id, string Customer)` read
+  object of default values, no exception, wrong data. An `Order(int Id, string Customer)` read
   through an unconfigured context against `{"id":2,"name":"Grace"}`-shaped JSON produces
   `Id=0, Name=null`; adding `JsonSerializerDefaults.Web` fixes it. This is the single most common
   source-generation bug in the wild.
@@ -50,7 +50,7 @@ internal partial class AppJson : JsonSerializerContext;
 
 Prefer **one context per feature or bounded area** (an `OrdersJsonContext`, a `PaymentsJsonContext`)
 rather than one giant context for the whole app, and rather than one context per type. A context is
-just a `partial class` — grouping related root types keeps `[JsonSerializable]` lists reviewable and
+just a `partial class`, grouping related root types keeps `[JsonSerializable]` lists reviewable and
 keeps unrelated features from needing a rebuild when one type's shape changes. Combine multiple
 contexts at the `JsonSerializerOptions` level (below) rather than duplicating `[JsonSerializable]`
 entries across contexts.
@@ -63,11 +63,11 @@ entries across contexts.
 internal partial class SerializeOnlyJson : JsonSerializerContext;
 ```
 
-- `Metadata` (default component) generates `JsonTypeInfo` the general serializer engine drives —
+- `Metadata` (default component) generates `JsonTypeInfo` the general serializer engine drives,
   supports every feature (streaming, polymorphism, `JsonTypeInfo<T>` introspection).
 - `Serialization` ("fast path") additionally emits a direct `Utf8JsonWriter`-driving `Serialize`
   method for types simple enough to qualify (no custom converters, no unsupported converters on
-  members, not indented-with-non-default-writer in every case) — faster, less indirection, but
+  members, not indented-with-non-default-writer in every case), faster, less indirection, but
   serialization-only and **not used for async serialization of large/streamed payloads** (it falls
   back to metadata mode there; small payloads that fit the write buffer still use fast path).
 - `Default` (the type-level and context-level default) generates both; the runtime picks fast path
@@ -75,11 +75,11 @@ internal partial class SerializeOnlyJson : JsonSerializerContext;
   `[JsonSerializable(typeof(T), GenerationMode = ...)]` when only one type in a context needs the
   restriction; it overrides the context-level attribute for that type.
 - Don't hand-pick `Serialization`-only unless you've profiled and confirmed the type qualifies and
-  you never deserialize it through this context — `Metadata` is the safe default.
+  you never deserialize it through this context, `Metadata` is the safe default.
 
 ## Using the context
 
-Prefer the `JsonTypeInfo<T>` overloads — they're the only form the analyzer treats as fully
+Prefer the `JsonTypeInfo<T>` overloads, they're the only form the analyzer treats as fully
 AOT-safe:
 
 ```csharp
@@ -87,7 +87,7 @@ var json = JsonSerializer.Serialize(order, AppJson.Default.Order);
 var back = JsonSerializer.Deserialize(json, AppJson.Default.Order);
 ```
 
-`JsonSerializer.Serialize(order, options)` — even with `options.TypeInfoResolver` set to a context —
+`JsonSerializer.Serialize(order, options)`: even with `options.TypeInfoResolver` set to a context,
 still produces `IL2026`/`IL3050` warnings, because that overload is annotated
 `[RequiresUnreferencedCode]`/`[RequiresDynamicCode]` unconditionally (the analyzer can't see through
 `options` to know a source-generated resolver is attached). `Serialize(order, AppJson.Default.Order)`
@@ -103,11 +103,11 @@ private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaul
 };
 ```
 
-Build `JsonSerializerOptions` **once** and reuse it — constructing a new instance per call throws
+Build `JsonSerializerOptions` **once** and reuse it, constructing a new instance per call throws
 away the cached property/converter metadata and, worse, invites someone to reach for the
 reflection-based constructor overload out of habit. Call `options.MakeReadOnly()` after
-configuring it: it locks the instance — a `WriteIndented` mutation after `MakeReadOnly()` throws
-`InvalidOperationException` — so a later contributor can't silently change shared behavior, and
+configuring it: it locks the instance, a `WriteIndented` mutation after `MakeReadOnly()` throws
+`InvalidOperationException`: so a later contributor can't silently change shared behavior, and
 it's required before the options can be reused as a `TypeInfoResolver` source safely across
 threads.
 
@@ -122,7 +122,7 @@ options.TypeInfoResolverChain.Add(SharedJson.Default);       // append
 options.TypeInfoResolverChain.Insert(0, PriorityJson.Default); // prepend
 ```
 
-`TypeInfoResolverChain` and `TypeInfoResolver` are two views of the same list — editing one is
+`TypeInfoResolverChain` and `TypeInfoResolver` are two views of the same list, editing one is
 reflected by the other. Resolvers are queried in order; the first non-null result wins, so put the
 more specific/override context earlier.
 
@@ -134,30 +134,30 @@ more specific/override context earlier.
 </PropertyGroup>
 ```
 
-Set this in any project meant to stay AOT/trim-safe, even before you publish trimmed — it turns a
+Set this in any project meant to stay AOT/trim-safe, even before you publish trimmed, it turns a
 forgotten reflection-based `Serialize`/`Deserialize` call into an immediate
 `InvalidOperationException` in ordinary CI/test runs instead of a silent trap that only surfaces
 after a trimmed publish. With the property set, a bare `JsonSerializer.Serialize(new Widget(1))`
 (no context, no resolver) throws `"Reflection-based serialization has been disabled for this
-application"` at the first call, on a normal `dotnet run` — no publish step needed.
+application"` at the first call, on a normal `dotnet run`, no publish step needed.
 `PublishTrimmed`/`PublishAot` set this to `false` automatically if you don't set it yourself: an
 `IsAotCompatible=true` project publishing `-p:PublishAot=true` runs with
 `JsonSerializer.IsReflectionEnabledByDefault == false` and produces correct output with no IL
 warnings at build.
 
 `IsAotCompatible=true` (see `csharp-aot-trimming`) is what surfaces `IL2026`/`IL3050` at build time
-for any reflection-based JSON call still in the project — treat those as the thing to fix, not
+for any reflection-based JSON call still in the project, treat those as the thing to fix, not
 suppress; the fix is almost always "pass the `JsonTypeInfo<T>`/context instead."
 
 ## HttpClient
 
 ```csharp
-using var content = JsonContent.Create(order, AppJson.Default.Order);
-var order = await client.GetFromJsonAsync("orders/5", AppJson.Default.Order);
+using var content = JsonContent.Create(newOrder, AppJson.Default.Order);
+var order = await client.GetFromJsonAsync("orders/5", AppJson.Default.Order, cancellationToken);
 ```
 
 Both `GetFromJsonAsync`/`PostAsJsonAsync`/`JsonContent.Create` take a `JsonTypeInfo<T>` or a
-`JsonSerializerContext` overload — use them instead of the generic `<T>` overloads so the call is
+`JsonSerializerContext` overload, use them instead of the generic `<T>` overloads so the call is
 AOT-safe. `GetFromJsonAsync(url, Context.Default.T)` round-trips correctly; the same call through a
 context missing `JsonSerializerDefaults.Web` silently produces a zeroed-out record (the naming trap
 above, reproduced over HTTP).
@@ -170,16 +170,16 @@ Refit's generated clients (`RestService.ForGenerated<T>`) take a context the sam
 IOrdersApi api = RestService.ForGenerated<IOrdersApi>(client, OrdersJson.Default);
 ```
 
-- Refit does **not** write `[JsonSerializable]` entries for you — its client generator and STJ's
+- Refit does **not** write `[JsonSerializable]` entries for you, its client generator and STJ's
   source generator run independently and don't see each other's output. List every request/reply
   type (and list/array shapes) on your context yourself.
 - Passing a context turns reflection-based JSON off for that client: a type the context doesn't
-  list throws `NotSupportedException` naming the missing type — fix by adding it, not by reaching
+  list throws `NotSupportedException` naming the missing type, fix by adding it, not by reaching
   for `allowReflectionFallback: true` (that flag exists for staged migration of a large app and is
   explicitly not trim/AOT-safe).
 - To combine your own `JsonSerializerOptions` (naming policy, custom converters) with a context:
   `RefitSettings settings = new(new SystemTextJsonContentSerializer(options)); settings.UseJsonContext(context);`
-  or `RestService.ForGenerated<T>(client, context, settings)` — your settings win; the context only
+  or `RestService.ForGenerated<T>(client, context, settings)`, your settings win; the context only
   supplies metadata for types your options' resolver doesn't already know.
   `SystemTextJsonContentSerializer.ForContext(context)` builds a serializer straight from a context
   with no reflection fallback.
@@ -202,18 +202,18 @@ internal sealed record PickupShipment(string Reference, string Store) : Shipment
 ```
 
 Declare polymorphism with `[JsonPolymorphic]`/`[JsonDerivedType]` attributes, not a runtime contract
-modifier (`DefaultJsonTypeInfoResolver.Modifiers`) — a contract modifier relies on
+modifier (`DefaultJsonTypeInfoResolver.Modifiers`), a contract modifier relies on
 `DefaultJsonTypeInfoResolver`, which is reflection-based and unsafe under Native AOT. Serializing a
 `CourierShipment` through the base `Shipment` root writes the `kind` discriminator and deserializes
 back to the concrete `CourierShipment` type via `JsonSerializer.Deserialize(json,
 AppJson.Default.Shipment)`.
 
 - **Enums as strings**: either `[JsonConverter(typeof(JsonStringEnumConverter<TEnum>))]` on the enum
-  (use the generic form — the non-generic `JsonStringEnumConverter` isn't Native AOT-supported), or
+  (use the generic form, the non-generic `JsonStringEnumConverter` isn't Native AOT-supported), or
   `UseStringEnumConverter = true` in `[JsonSourceGenerationOptions]` for a blanket policy across the
   context. Custom names per member: `[JsonStringEnumMemberName]` (.NET 9+).
 - **Records/init/required**: source generation fully supports positional records, `init` setters,
-  and `required` members — a `record` with `required int X { get; init; }` members serializes and
+  and `required` members, a `record` with `required int X { get; init; }` members serializes and
   deserializes correctly through a generated context with no extra attributes needed.
 - **`required` means "must be in the JSON".** Deserialization throws `JsonException` when a
   `required` property is missing from the document, even if its type is nullable. Don't add
@@ -223,13 +223,13 @@ AppJson.Default.Shipment)`.
   `[JsonSourceGenerationOptions]` or `JsonSerializerOptions`), which makes it throw. See
   `csharp-nullable-migration`.
 - **Custom converters**: a `JsonConverter<T>` you write by hand works unchanged under source
-  generation — apply it with `[JsonConverter]` on the type/property, or add it to
+  generation, apply it with `[JsonConverter]` on the type/property, or add it to
   `JsonSourceGenerationOptions.Converters`/the options' `Converters` list. The generator emits code
   that calls your converter; it doesn't need to understand its internals.
 - **`JsonNode`/`JsonDocument`**: when you only need to poke at part of a payload (read one field,
-  don't know or care about the full shape), reach for `JsonNode`/`JsonDocument` instead of a type —
+  don't know or care about the full shape), reach for `JsonNode`/`JsonDocument` instead of a type,
   neither needs a `JsonSerializerContext` entry, and both stay reflection-free.
-- **Anonymous types can't be source-generated** — there's no type declaration for
+- **Anonymous types can't be source-generated**: there's no type declaration for
   `[JsonSerializable]` to point at. Declare a real (even `internal sealed record`) type instead. This
   also matters for `dotnet run app.cs` file-based apps: they run with reflection-based serialization
   disabled by default (see `dotnet-file-based-apps`), so declare the record(s) and the context in
@@ -237,24 +237,24 @@ AppJson.Default.Shipment)`.
 
 ## .NET 11 additions
 
-- `JsonNamingPolicy.PascalCase` — a new built-in policy alongside camelCase/snake_case/kebab-case.
-  `JsonNamingPolicy.PascalCase.ConvertName("helloWorld")` → `"HelloWorld"`.
+- `JsonNamingPolicy.PascalCase`: a new built-in policy alongside camelCase/snake_case/kebab-case.
+  `JsonNamingPolicy.PascalCase.ConvertName("helloWorld")` to `"HelloWorld"`.
 - Per-member naming policy overrides via `[JsonNamingPolicy]` on an individual property/class,
   independent of the context/options-level `PropertyNamingPolicy`.
-- `JsonSerializerOptions.GetTypeInfo<T>()`/`TryGetTypeInfo<T>(out JsonTypeInfo<T>)` — generic
+- `JsonSerializerOptions.GetTypeInfo<T>()`/`TryGetTypeInfo<T>(out JsonTypeInfo<T>)`, generic
   overloads that return `JsonTypeInfo<T>` directly, no manual downcast from the non-generic
   `GetTypeInfo(Type)`. Works against a `Combine`d resolver.
 - Union type serialization (`JsonTypeInfoKind.Union`, `JsonUnionAttribute`,
-  `JsonUnionTypeStructuralClassifier`) for C# union types (a C# 15 preview language feature) — both
-  the reflection-based serializer and source generator support it; union types require the preview
-  language feature enabled.
-- `JsonSerializerOptions.InferClosedTypePolymorphism` — infers polymorphic metadata for a closed
+  `JsonUnionTypeStructuralClassifier`) for C# 15 union types. Both the reflection-based serializer and
+  the source generator support it on `net11.0`. A union polyfilled onto `net10.0` does not get this
+  support; see `csharp-15-syntax`.
+- `JsonSerializerOptions.InferClosedTypePolymorphism`: infers polymorphic metadata for a closed
   C# hierarchy without requiring `[JsonDerivedType]` on every case; explicit attributes still win
   when present.
 
-These are additive — everything earlier in this skill is unchanged on .NET 11.
+These are additive, everything earlier in this skill is unchanged on .NET 11.
 
-## Other reflection → source-gen swaps
+## Other reflection to source-gen swaps
 
 | Reflection-based API | Source-generated replacement | Skill |
 | --- | --- | --- |
@@ -268,9 +268,9 @@ These are additive — everything earlier in this skill is unchanged on .NET 11.
 ## Review checklist
 
 - [ ] Every root type actually sent/received is on a context, including collection/array/generic
-      shapes — not just the element type
+      shapes, not just the element type
 - [ ] Context has `JsonSourceGenerationOptions(JsonSerializerDefaults.Web)` (or an explicit naming
-      policy) — never an unconfigured context talking to camelCase JSON
+      policy), never an unconfigured context talking to camelCase JSON
 - [ ] Call sites use `Context.Default.T` (`JsonTypeInfo<T>`) where the type is statically known;
       `options.TypeInfoResolver` only where it must be chosen dynamically
 - [ ] `JsonSerializerOptions` instances are built once (`static readonly`) and `MakeReadOnly()`d,
@@ -281,7 +281,7 @@ These are additive — everything earlier in this skill is unchanged on .NET 11.
       `DefaultJsonTypeInfoResolver` contract modifier, if Native AOT is a target
 - [ ] Enums-as-strings uses the generic `JsonStringEnumConverter<TEnum>` (or
       `UseStringEnumConverter`), never the non-generic `JsonStringEnumConverter`
-- [ ] No anonymous type reaches `JsonSerializer` — declared record/class instead
+- [ ] No anonymous type reaches `JsonSerializer`, declared record/class instead
 - [ ] `IsAotCompatible`/`IL2026`/`IL3050` warnings addressed at the call site (pass a
       `JsonTypeInfo<T>`/context), not suppressed
 - [ ] Refit clients pass their context to every creation/registration overload

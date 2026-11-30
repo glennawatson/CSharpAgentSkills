@@ -1,10 +1,10 @@
 #!/usr/bin/dotnet run
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
-// Owned-field report rules ported from dotnet/sdk (Microsoft.CodeAnalysis.NetAnalyzers, CA1001/CA2213).
+// Owned-field report rules based on dotnet/sdk (Microsoft.CodeAnalysis.NetAnalyzers, CA1001/CA2213).
 #:package Microsoft.CodeAnalysis.CSharp@5.12.0
 
-// Syntax-only rewrite (no MSBuildWorkspace needed — every check below is name-based
+// Syntax-only rewrite (no MSBuildWorkspace needed, every check below is name-based
 // pattern matching over one class's own syntax tree, not cross-type semantics).
 //
 // Converts the classic non-thread-safe disposed-flag pattern:
@@ -36,7 +36,7 @@
 //   - Dispose()'s first two statements are exactly `if (<flag>) return;` then `<flag> = true;`
 //   - the type does NOT declare an unsealed `protected virtual void Dispose(bool)` override
 //     (the flag there commonly gates more than the two statements this tool recognizes, so
-//     rewriting it could silently change what's guarded — report instead of guessing)
+//     rewriting it could silently change what's guarded, report instead of guessing)
 //
 // Run:
 //   dotnet run thread-safe-dispose.cs -- /path/to/src                    # dry run (default)
@@ -45,7 +45,7 @@
 //
 // --report-owned-fields is a separate, report-only pass (never rewrites): lists types that
 // implement IDisposable, directly `new` a disposable into a field, but never reference that
-// field inside their own Dispose()/Dispose(bool) body — the CA2213/CA1001 shape in miniature.
+// field inside their own Dispose()/Dispose(bool) body, the CA2213/CA1001 shape in miniature.
 // It deliberately does not reproduce CA2213/CA2000's full points-to dataflow analysis; it is a
 // syntactic heuristic meant to flag candidates for a human to look at, nothing more.
 
@@ -117,9 +117,9 @@ static int RunOwnedFieldsReport(string folder)
 {
     // Syntax-plus-symbol, not full dataflow: build one throwaway compilation over every file so
     // field types can be resolved against the real IDisposable interface (CA1001/CA2213's own
-    // starting point — see DisposeAnalysisHelper.IsDisposable) instead of guessing from a type
+    // starting point, see DisposeAnalysisHelper.IsDisposable) instead of guessing from a type
     // name. What we deliberately do NOT reproduce is CA2213's points-to/dispose dataflow that
-    // traces ownership through method calls — this only looks at a field initialized directly
+    // traces ownership through method calls, this only looks at a field initialized directly
     // with `new`/target-typed `new`, same as CA1001's own (simpler) syntactic check.
     var paths = EnumerateSource(folder).ToArray();
     var trees = paths.ToDictionary(p => p, p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), path: p));
@@ -127,7 +127,7 @@ static int RunOwnedFieldsReport(string folder)
         .Split(Path.PathSeparator)
         .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p));
     // The real project may rely on SDK-generated ImplicitUsings (System, System.IO, ...) that
-    // this throwaway compilation never sees — add the common ones as global usings so ordinary
+    // this throwaway compilation never sees, add the common ones as global usings so ordinary
     // BCL type names resolve without needing the target project's actual generated file.
     var implicitUsings = CSharpSyntaxTree.ParseText(
         "global using System;\nglobal using System.IO;\nglobal using System.Collections.Generic;\nglobal using System.Linq;\nglobal using System.Threading;\nglobal using System.Threading.Tasks;\n",
@@ -188,7 +188,7 @@ static bool ImplementsIDisposableByName(ClassDeclarationSyntax classDecl) =>
     classDecl.BaseList?.Types.Any(t => t.Type.ToString() is "IDisposable" or "System.IDisposable") == true;
 
 // A syntax-only rewriter: every check is name-based pattern matching within one class's own
-// tree, deliberately avoiding a full semantic model (see roslyn-rewriters — step up to a
+// tree, deliberately avoiding a full semantic model (see roslyn-rewriters, step up to a
 // workspace only when the change needs actual symbol resolution, which this doesn't).
 sealed class ThreadSafeDisposeRewriter : CSharpSyntaxRewriter
 {
@@ -242,7 +242,7 @@ sealed class ThreadSafeDisposeRewriter : CSharpSyntaxRewriter
             {
                 if (variable.Initializer is { Value: LiteralExpressionSyntax { Token.ValueText: "true" } })
                 {
-                    continue; // starts disposed — not the pattern we convert
+                    continue; // starts disposed, not the pattern we convert
                 }
 
                 var name = variable.Identifier.ValueText;
@@ -352,7 +352,7 @@ sealed class ThreadSafeDisposeRewriter : CSharpSyntaxRewriter
             .WithTrailingTrivia(c.SetTrue.GetTrailingTrivia());
 
         // Build the new statement list in one pass over the ORIGINAL statements: chaining
-        // SyntaxList.Replace(...) then .Remove(...) looks equivalent but isn't — Replace hands
+        // SyntaxList.Replace(...) then .Remove(...) looks equivalent but isn't, Replace hands
         // back a list whose untouched siblings are fresh red-node wrappers, so the later
         // .Remove(c.SetTrue) no longer matches anything and silently leaves the old
         // `_disposed = true;` statement behind (now invalid once the field is an int).
