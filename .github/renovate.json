@@ -1,0 +1,45 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:best-practices",
+    ":separateMajorReleases",
+    ":combinePatchMinorReleases",
+    "security:openssf-scorecard"
+  ],
+  "timezone": "Australia/Melbourne",
+  "labels": ["dependencies"],
+  "semanticCommits": "enabled",
+  "semanticCommitType": "build",
+  "semanticCommitScope": "deps",
+  "commitMessageAction": "bump",
+  "automerge": true,
+  "automergeType": "pr",
+  "platformAutomerge": false,
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "schedule": ["at any time"],
+    "labels": ["dependencies", "security"]
+  },
+  "packageRules": [
+    {
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Keep shared actions pinned to a commit while tracking main through the ref comment.",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["glennawatson/actions-common"],
+      "pinDigests": true,
+      "groupName": "shared GitHub Actions"
+    }
+  ],
+  "customManagers": [
+    {
+      "description": "Packages a file-based example pins inline with #:package Name@Version.",
+      "customType": "regex",
+      "managerFilePatterns": ["/\\.cs$/"],
+      "matchStrings": ["(?m)^#:package\\s+(?<depName>[^@\\s]+)@(?<currentValue>\\S+)"],
+      "datasourceTemplate": "nuget"
+    }
+  ]
+}
