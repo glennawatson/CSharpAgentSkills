@@ -30,12 +30,21 @@ jobs:
       - name: Build the file-based examples
         run: dotnet run --file .github/scripts/build-file-based-apps.cs -- skills
 
+  sonarcloud:
+    name: SonarCloud
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-sonarcloud-file-based-apps.yml@ebd2eef2430ccb6130cd78c01cf825ce16bc1137 # main
+    with:
+      buildScript: .github/scripts/build-file-based-apps.cs
+      buildScriptArguments: skills
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
   # The branch ruleset requires only this check. It waits for every other job and fails when any of them failed or
   # was cancelled, so skipped jobs count as passing and a new job needs no ruleset change.
   ci-result:
     name: ci-result
     if: always()
-    needs: [build]
+    needs: [build, sonarcloud]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
