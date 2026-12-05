@@ -177,7 +177,9 @@ Coverage from one run depends on the seed. A line reached only by luck shows up 
 A green run can still hide bugs:
 
 - **`Unobserved task exception`** means production code started a task and never awaited it. A failure in that task is lost. Find the fire-and-forget call, add a unit test that shows the failure is reported, and handle it.
-- **A run that never finishes** is a hang. Run the suite repeatedly in the background, print each finished test, and find which one never reports.
+- **A run that never finishes** is a hang. Run the suite repeatedly with a session time limit and a TRX report (`--timeout 3m --report-trx`). An aborted session still writes the tests that finished, so compare its TRX with a complete run's to name the test that never reports. A test that runs alone (`[NotInParallel]`) only waits behind it.
+- **A slow "hang" is often a test waiting out its own timeouts.** For example, a step that waits up to ten seconds per run, fifty times, while an earlier step still holds every slot. Make the step release what earlier steps hold, then fail fast with the stuck item's state instead of waiting again.
+- **Check coverage gaps in the raw report.** One source line can appear in several classes (a method and the closure class for its lambda). A summary that merges by file can hide a lambda that never ran, so count `hits="0"` entries in the Cobertura file too.
 
 ## Checklist
 
