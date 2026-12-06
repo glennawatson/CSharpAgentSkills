@@ -1,6 +1,6 @@
 ---
 name: benchmarking
-description: Use when measuring .NET performance with BenchmarkDotNet, or when about to claim something is faster, slower, or "already optimal". Covers making the numbers trustworthy on a noisy machine, reading which differences are real, capturing and analysing EventPipe traces, and running a suite in CI. Reach for this before any A/B, not after.
+description: Use when measuring .NET performance with BenchmarkDotNet, or when about to claim something is faster, slower, or "already optimal". Covers making the numbers trustworthy on a noisy machine, reading which differences are real, capturing and analysing EventPipe traces, and running a suite in CI. Optimising means proving minimal cost from traces, not A/B comparison; never A/B against another branch or commit unless the user asks for it.
 ---
 
 # Benchmarking
@@ -8,16 +8,31 @@ description: Use when measuring .NET performance with BenchmarkDotNet, or when a
 A benchmark you cannot resolve is not evidence. Most wrong performance calls come from comparing two
 numbers whose error bars overlap, then reporting the difference as a result.
 
+## No A/B testing unless asked
+
+Do not benchmark main against a branch, or the old commit against the new one, unless the user asks
+for that comparison. An A/B only tells you whether something regressed relative to an arbitrary old
+version. It never tells you whether the code is as cheap as it can be, which is the actual goal. A
+change can "win" an A/B and still allocate ten times what it needs to.
+
+Optimise from the traces instead: measure the current code, attribute every allocated byte and every
+CPU sample to the frame that caused it, and keep cutting until nothing left is waste.
+
 ## The order of operations
 
 1. **Build the benchmark before forming the theory.** Reading code never tells you where the time
    goes. Benchmark broadly (overall and micro) and let the numbers pick the target.
-2. **Make the measurement resolvable** (below) before trusting any comparison.
-3. **A/B one change at a time**, re-running the baseline in the same session. Numbers from different
-   sessions on a shared machine are not comparable.
-4. **Keep only what the benchmark proves.** If the bars overlap, the answer is "unresolved", not
-   "no difference" and not "a win". Revert the change or make the measurement sharper, don't ship
-   complexity on a hunch.
+2. **Make the measurement resolvable** (below) before trusting any number.
+3. **Capture EventPipe traces** (`gc-verbose` for allocations, CPU sampling for time) and dotTrace or
+   dotMemory where you need the call tree or a retention path.
+4. **Classify every remaining cost by frame.** Each allocating or hot frame is one of: output the
+   method must produce, an irreducible framework call, a forced box, or waste. Fix every piece of
+   waste, re-trace, and repeat until none remains. Record the classification as the evidence, in a
+   machine-readable file (JSON) next to the benchmark results, so the claim "this is minimal" can be
+   checked.
+5. **Keep only what the trace proves.** A change that does not remove an attributed cost is a hunch.
+   If the remaining figure cannot be resolved (too few allocation ticks, overlapping error bars), say
+   "unresolved" and sharpen the measurement; do not ship complexity on a guess.
 
 ## Making the numbers trustworthy
 
@@ -46,10 +61,10 @@ differences under about 5% are often invisible.
 
 - **Compare error bars, not means.** `573.5 ± 18.1` against `589.6 ± 14.8` overlap: that is not a
   regression, it is an unresolved measurement.
-- **`Allocated` is a counter, not a timer.** `MemoryDiagnoser`'s allocation column stays trustworthy
-  even on an unpinned, noisy run. When timing is inconclusive, allocation often still decides, and a
-  change that allocates less on the common path and more on the rare one is a trade to argue about,
-  not an automatic win.
+- **`Allocated` is a counter, not a timer.** Scheduling noise does not directly change a byte
+  count, but it can change the allocation path a concurrent workload takes: which workers use
+  a warm pool, who wins initialization, or how often a queue grows. Check the counter's scope and
+  compare repeated runs. If only allocation resolves, report only the allocation result.
 - **A result that appears at one input size and vanishes at another is suspect.** Reproduce across
   the `[Params]` range before believing it.
 - **Watch the Gen2 column.** A single extra gen-2 collection can move a mean more than the change
@@ -58,17 +73,17 @@ differences under about 5% are often invisible.
   source of a stray Gen2/heap-growth collection landing mid-run on a benchmark process that starts
   small and ramps up. If a run shows one outlier iteration with a live-heap jump, don't chase it as a
   real regression before checking `Server=true`/DATAS is the cause, pin `[GcServer(true)]` explicitly
-  (or force Workstation GC) so every A/B run starts from the same GC mode instead of an ambient default.
+  (or force Workstation GC) so every run starts from the same GC mode instead of an ambient default.
 
 ## Allocation profiling
 
-**A perf change is not done until a GcVerbose trace says what the change itself allocated.**
-`MemoryDiagnoser`'s `Allocated` is a per-op total: it cannot separate your code from the harness or
-from the framework, so "Allocated barely moved" does not answer "did my code allocate". Capture the
-trace, attribute it, and name the number, including when the answer is "nothing".
+Separate **how many bytes** from **who asked for them**. `MemoryDiagnoser` measures a workload
+total. Use `GcVerbose` allocation stacks to find likely owners and sizes; these stacks are sampled.
+A trace with no ticks at a site does not prove zero allocations. Compare timing in separate,
+unprofiled runs; tracing and full allocation collection change the workload's timing and can change
+which workers receive pooled buffers.
 
-Use BenchmarkDotNet's EventPipe diagnoser rather than an ad-hoc byte counter
-(`GC.GetAllocatedBytesForCurrentThread` probes are a tangent, not the measurement):
+For allocation stacks, use BenchmarkDotNet's EventPipe diagnoser:
 
 ```csharp
 [ShortRunJob]
@@ -98,9 +113,10 @@ Three things that otherwise waste a run:
   question is which of your frames asked for them. Read each `GCAllocationTickTraceData`'s
   `CallStack()` and attribute the sample to the nearest enclosing frame you own.
 
-Expect a well-written hot path to attribute at or near 0%. When a frame of yours does hold a real
-share, the allocated *types* say why, framework symbol/binding types under your frame mean you asked
-the framework a question, not that you allocated.
+When a frame of yours holds a meaningful share, follow the stack and check ownership. An escaping
+helper may ask its caller's writer for space; `Array.Resize` then belongs to that writer's buffer,
+not to the escaping helper. Inspect who rents, sizes, retains and returns the writer before changing
+the helper. Keep harness, framework and missing-stack totals visible.
 
 ### The sampling floor: one tick is not a measurement
 
@@ -118,9 +134,9 @@ against it reads as "20% of sampled bytes", a sampling artifact, not a result.
 ### Separate the fixed cost from the per-item cost
 
 A per-invocation setup cost and a per-item cost hide each other unless you measure them apart. Add a
-third benchmark case with an empty/trivial input alongside the real ones: whatever it attributes is
-the fixed cost every call pays regardless of size. Subtract it before judging a per-item number,
-otherwise a fixed cost dressed up as "20% of the time" reads as a defect in the loop, not in the setup.
+third benchmark case with an empty/trivial input alongside the real ones. Check that it takes the
+same setup path before subtracting it: an empty input may skip initialization entirely. Report
+empty, first-use and warm calls separately when caches or pools change the path.
 
 ### Sweeping many subjects: one session, many windows
 
@@ -142,6 +158,10 @@ timing in the same run.
 
 This does not replace a pinned BenchmarkDotNet family for a specific A/B; it is how you find the
 handful of subjects that deserve one.
+
+For an allocation audit spanning modules or requiring a durable ledger, use
+[the allocation audit workflow](references/allocation-audit.md). It covers matched profiler
+manifests, exact counters, assembly identity, and how to resume from a prior checkpoint.
 
 ## In CI
 

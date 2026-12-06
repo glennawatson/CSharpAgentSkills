@@ -140,10 +140,38 @@ Favour atomic reads over locks when reads vastly outnumber writes.
 
 ## Discipline
 
-- **Measure before and after.** A "faster" change with no benchmark is a guess. Keep the benchmark.
+- **Prove it from traces, not A/B.** A "faster" change with no benchmark is a guess. Trace the current code, attribute every allocation and CPU sample to a frame, and cut until only required output and irreducible framework calls remain. Don't A/B against an older version unless the user asks: that only finds regressions. Keep the benchmark.
 - **Hot paths only.** These patterns cost readability, spend that budget where a profiler says it matters.
 - **AOT-friendly.** Prefer source-gen/cached delegates over per-call reflection; annotate any retained reflection with `[DynamicallyAccessedMembers]`.
 - **Don't break correctness for nanoseconds.** Lock-free is subtle, only hand-roll it where the contention is real, and test it deterministically (see `csharp-tunit` on controlling execution context).
+
+### Checks that change a keep-or-reject decision
+
+- **Track ownership, not just a type name.** Follow the writer from rent to last consumer.
+  A pool can allocate when warmed because an async continuation lands on a different thread,
+  a hint is larger than the available capacity, or an oversized return is dropped. Measure
+  cold growth, recurring growth, and retained capacity separately. Raising a cache limit
+  can reduce allocation churn while making an idle process keep more memory.
+- **Use fixed local slots for a proven small bound.** Two alternating rewrite buffers need
+  two rentals, not a list and a backing array. Take ownership before a callback can throw;
+  test failure after both rentals, and return each exactly once. Never return a rented
+  buffer while a continuation, queued item, or public result can still read it.
+- **Keep intermediates borrowed across synchronous stages.** If scanning, annotation,
+  rewriting and rendering share the same records, let one caller own the rental and lend
+  the populated span through those stages. Copy only at the boundary that needs independent
+  ownership. Clear references on return, and measure that cost as well as bytes saved.
+- **Look up a borrowed key before allocating its stored copy.** Deduplication should pay for
+  stable key storage only on a new insertion. Measure repeated short and large keys as well
+  as unique keys; one working buffer per invocation can still dominate a small workload.
+  Verify matching behavior, output order and the original key's ownership contract.
+- **Test the path you deferred into.** Lazy storage can remove unused-startup bytes and leave
+  warm reads unchanged, while first use still pays for construction and synchronization.
+  Measure unused, first-use, and populated cases. Preserve atomic snapshot semantics:
+  sizing an array from a concurrent collection and copying later is not one atomic operation.
+- **Measure both sides of a data-structure trade.** Test growth boundaries and capacity hints,
+  then insert, update, read, and snapshot separately with realistic read/write ratio and
+  contention. Do not trade a lock-free hot read for a smaller write representation based
+  only on the insertion benchmark.
 
 ## Companion helpers (`./helpers/`)
 
