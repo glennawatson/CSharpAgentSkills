@@ -91,7 +91,7 @@ The skills target .NET 10 and C# 14 by default, with clearly marked sections for
 | [dotnet-test-platforms](skills/dotnet-test-platforms) | Microsoft.Testing.Platform versus VSTest, how `dotnet test` chooses, exit codes, and migrating. |
 | [csharp-tunit](skills/csharp-tunit) | TUnit tests: async assertions, hooks, data sources, executors, and isolating global state. |
 | [csharp-nunit](skills/csharp-nunit) | Modern NUnit 4: `Assert.EnterMultipleScope`, the constraint model, lifecycle, parallelism, and the MTP runner. |
-| [csharp-fuzzing](skills/csharp-fuzzing) | Fuzz and property tests with CsCheck: generators, model-based sequences, chaos doubles, a generated pass over the public API, seeds, turning failures into unit tests, and fuzz coverage. |
+| [csharp-fuzzing](skills/csharp-fuzzing) | Fuzz and property tests with CsCheck: generators, model-based sequences, damaged real files for binary readers and decoders, chaos doubles, a generated pass over the public API, seeds, turning failures into unit tests, and fuzz coverage. |
 | [csharp-verification](skills/csharp-verification) | The done gate: clean build, satisfied analyzers, passing tests, and coverage. |
 | [tdd](skills/tdd) | Red/green/refactor on the real failing test. |
 
