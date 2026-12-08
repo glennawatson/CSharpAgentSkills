@@ -127,7 +127,7 @@ private sealed record Damage(Change[] Changes, int Length);
 var file = await File.ReadAllBytesAsync(path);
 var changes = Gen.Select(Gen.Int[0, file.Length - 1], Gen.Byte, static (position, value) => new Change(position, value)).Array[1, 8];
 Gen.Select(changes, Gen.Int[1, file.Length], static (edits, length) => new Damage(edits, length))
-    .Sample(damage => OpenAndReadAll(Apply(file, damage)), seed: "0N0XIzNsQ0O2", iter: 512, threads: 1);
+    .Sample(damage => OpenAndReadAll(Apply(file, damage)), iter: 512, threads: 1);
 ```
 
 - Combine a few byte changes with a cut-off end. Truncation finds a different class of bug from flipped bytes: a header that ends mid-field, a length that points past the end.
@@ -152,10 +152,13 @@ A reader that indexes lazily can open cleanly and fail on the first read.
 - **Integer overflow in offset sums.** Two large fields added together wrap around and pass a bounds check. Use checked arithmetic or compare against the remaining length.
 - **Runtime differences.** Library behaviour can differ between target frameworks. One runtime's decompression stream reported truncated data as an error while an older one returned short reads silently. Run the fuzzers on every target framework and handle both behaviours explicitly.
 
-### Seeds for committed tests
+### Seeds: a fixed seed fixes only the first case
 
-- Commit a fixed `seed:` and `iter:` with `threads: 1` so CI is repeatable and a failure replays exactly.
-- Before calling it green, also run each fuzzer locally with several other seeds and far more cases (tens of thousands), then put the fixed seed back.
+- CsCheck's `seed:` sets the **first** case only. Every later iteration is a new random case on each run. A committed `seed:` does not make a fuzz test repeatable, so do not claim it does.
+- A fuzz failure that "goes away" on a rerun is a real bug that a rare random case found, not flakiness. Never dismiss it as load or noise.
+- To catch a rare one, hunt for it: a small throwaway program that damages the same fixture with hundreds of thousands of cases, numbered so each can be rebuilt (for example `new Random(caseNumber)`), and saves the first input that throws anything but the documented refusal. Then reduce it to a hand-built regular unit test.
+- To replay a case CsCheck reported, pass the seed from its failure message as `seed:` with `iter: 1`, or set `CsCheck_Seed`.
+- Use `threads: 1` for code that touches files or shared state, and run the fuzzers locally with far more cases (tens of thousands) before calling them green.
 
 ### Check the test's own builders
 
@@ -249,7 +252,7 @@ A green run can still hide bugs:
 - Only documented refusal exceptions are caught, never `Exception` broadly.
 - Generators reach both valid and hostile input.
 - File readers are fuzzed by damaging and truncating real files, and every opened file is read, seeked and decoded to the end.
-- Committed fuzzers have a fixed seed; extra seeds were run locally on every target framework.
+- Fuzz failures were treated as real bugs even when a rerun passed; many more cases were run locally on every target framework.
 - Stateful classes have a model-based sequence fuzzer, including dispose, restart and cancel steps.
 - Outside systems are replaced by doubles that fail in random ways.
 - Each fuzzer passed several runs with different seeds.
