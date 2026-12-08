@@ -1,6 +1,6 @@
 ---
 name: csharp-fuzzing
-description: Use when writing, extending or reviewing fuzz tests and property-based tests for C#/.NET code with CsCheck, including generators, properties and invariants, model-based action sequences for stateful classes, chaos test doubles, a Roslyn or reflection first pass over the public API, running with several seeds, turning a failing seed into a permanent unit test, telling real bugs from test artefacts, and proving fuzz coverage of production code.
+description: Use when writing, extending or reviewing fuzz tests and property-based tests for C#/.NET code with CsCheck, including generators, properties and invariants, model-based action sequences for stateful classes, damaging real files to fuzz binary file readers and decoders, chaos test doubles, a Roslyn or reflection first pass over the public API, running with several seeds, turning a failing seed into a permanent unit test, telling real bugs from test artefacts, and proving fuzz coverage of production code.
 ---
 
 # Fuzzing C# with CsCheck
@@ -109,6 +109,68 @@ Replace the outside world with doubles that answer with fuzzed results: process 
 Then fuzz the real pipeline end to end, for example every request a browser or attacker could send through an ASP.NET Core test server.
 Check the rules that matter: no server error, security headers on every response, owner pages never served to the wrong caller.
 
+## Binary formats: file readers and decoders
+
+Readers of untrusted files (containers, codecs, image formats) are the best fit for fuzzing.
+The rule is simple: any byte sequence either opens and reads to its end, or is refused with the format's documented exception (often `InvalidDataException`).
+Anything else, such as `ArgumentOutOfRangeException`, `IndexOutOfRangeException`, `OverflowException` or a hang, is a bug.
+
+### Damage real files
+
+Random bytes almost never get past the first signature check, so start from small real files made by an independent encoder and damage them.
+
+```csharp
+private sealed record Change(int Position, byte Value);
+
+private sealed record Damage(Change[] Changes, int Length);
+
+var file = await File.ReadAllBytesAsync(path);
+var changes = Gen.Select(Gen.Int[0, file.Length - 1], Gen.Byte, static (position, value) => new Change(position, value)).Array[1, 8];
+Gen.Select(changes, Gen.Int[1, file.Length], static (edits, length) => new Damage(edits, length))
+    .Sample(damage => OpenAndReadAll(Apply(file, damage)), seed: "0N0XIzNsQ0O2", iter: 512, threads: 1);
+```
+
+- Combine a few byte changes with a cut-off end. Truncation finds a different class of bug from flipped bytes: a header that ends mid-field, a length that points past the end.
+- Keep fixtures tiny (a few frames, a small picture) so hundreds of cases run in seconds.
+- Run the same damage test over every fixture with `[Arguments]`, one per codec or layout, since each reaches different code.
+
+### Get past the gate on purpose
+
+When the format has a framing layer, keep a valid prefix and randomise what follows it.
+For example, write a real program table, then random packets with the sync byte and a known stream identifier forced into place.
+The fuzzer then spends its cases inside the payload parsers instead of failing the sync check.
+
+### Exercise everything after opening
+
+Opening is only the first gate. When a damaged file opens, read every packet to the end, seek to the middle and the start, and decode what was read.
+A reader that indexes lazily can open cleanly and fail on the first read.
+
+### Bugs this finds
+
+- **A length field trusted over the data held.** A file that ends inside a header object, or a declared size past the end, indexes outside the buffer. Check every length and offset against the bytes actually available before slicing.
+- **A helper that returns more than asked.** A buffered window or pool may hand back a span longer than the requested count. Code that assumes the exact length reads the next record's bytes. Always slice to the count you asked for.
+- **Integer overflow in offset sums.** Two large fields added together wrap around and pass a bounds check. Use checked arithmetic or compare against the remaining length.
+- **Runtime differences.** Library behaviour can differ between target frameworks. One runtime's decompression stream reported truncated data as an error while an older one returned short reads silently. Run the fuzzers on every target framework and handle both behaviours explicitly.
+
+### Seeds for committed tests
+
+- Commit a fixed `seed:` and `iter:` with `threads: 1` so CI is repeatable and a failure replays exactly.
+- Before calling it green, also run each fuzzer locally with several other seeds and far more cases (tens of thousands), then put the fixed seed back.
+
+### Check the test's own builders
+
+Hand-built test streams can be wrong in ways that make a test pass for the wrong reason.
+A section written at the wrong offset, or a "damage" helper that edits padding instead of the field, silently tests nothing.
+
+- Confirm a builder's valid output opens in an independent reference tool before trusting it.
+- Confirm each damage case actually reaches its target branch by reading coverage, not by assuming.
+- When a test's expected count disagrees with the reader, check the reference tool's answer before changing either.
+
+### Unreachable guards
+
+Coverage of a well-fuzzed reader often leaves a guard that no input reaches, because an earlier check already rules the case out.
+Prove it is unreachable from the earlier check, then remove it rather than writing an artificial test.
+
 ## Writing good generators
 
 - **Mix the interesting with the random.** Keep an array of fragments known to break parsers (`..`, `%00`, `\u202e`, `--privileged`, `C:\`, `\\server\share`, long strings, empty strings) and join random picks. Pure random text rarely hits them.
@@ -186,6 +248,8 @@ A green run can still hide bugs:
 - Every fuzzer states its rule in the test name and summary.
 - Only documented refusal exceptions are caught, never `Exception` broadly.
 - Generators reach both valid and hostile input.
+- File readers are fuzzed by damaging and truncating real files, and every opened file is read, seeked and decoded to the end.
+- Committed fuzzers have a fixed seed; extra seeds were run locally on every target framework.
 - Stateful classes have a model-based sequence fuzzer, including dispose, restart and cancel steps.
 - Outside systems are replaced by doubles that fail in random ways.
 - Each fuzzer passed several runs with different seeds.
