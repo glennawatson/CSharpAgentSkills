@@ -83,6 +83,7 @@ The skills target .NET 10 and C# 14 by default, with clearly marked sections for
 | [dotnet-msbuild-usings](skills/dotnet-msbuild-usings) | Global usings and aliases in MSBuild, framework-conditioned aliases, and aliases as a migration seam between library versions. |
 | [dotnet-run](skills/dotnet-run) | How `dotnet run` works, launch profiles, and running C# inline from stdin or a heredoc in scripts and CI. |
 | [dotnet-file-based-apps](skills/dotnet-file-based-apps) | Throwaway single-file `dotnet run app.cs` programs in place of shell or Python scripts, and their AOT defaults. |
+| [dotnet-security-scanning](skills/dotnet-security-scanning) | A security audit with off-the-shelf scanners: vulnerable packages, secrets in git history, GitHub Actions workflows, Semgrep, DevSkim and Roslyn rules, a manual memory-safety and unbounded-buffer review, and triaging findings into fixes or justified exemptions. |
 
 ### Testing
 
